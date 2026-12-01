@@ -1,5 +1,25 @@
-import SplashScreen from "./src/screens/welcome/SplashScreen";
+import React from "react";
+import {
+  NavigationContainer,
+  DarkTheme,
+} from "@react-navigation/native";
+
+import RootNavigator from "./src/navigation/RootNavigator";
+
+const FitLifeTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: "#101713",
+    card: "#101713",
+    border: "#101713",
+  },
+};
 
 export default function App() {
-  return <SplashScreen />;
+  return (
+    <NavigationContainer theme={FitLifeTheme}>
+      <RootNavigator />
+    </NavigationContainer>
+  );
 }

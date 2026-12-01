@@ -1,4 +1,3 @@
-
 import React from "react";
 import {
   View,
@@ -6,12 +5,17 @@ import {
   ImageBackground,
   StyleSheet,
   StatusBar,
+  Pressable,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import GlassButton from "../../components/common/GlassButton";
 import { Typography } from "../../theme/typography";
+import { useNavigation } from "@react-navigation/native";
 
 export default function WelcomeScreen() {
+
+  const navigation = useNavigation<any>();
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
@@ -23,7 +27,7 @@ export default function WelcomeScreen() {
       >
         <LinearGradient
     colors={[
-      "rgba(0, 0, 0, 0.25)",
+      "rgba(0, 0, 0, 0.20)",
       "rgba(8, 20, 13, 0.40)",
       "#101713",
     ]}
@@ -48,10 +52,10 @@ export default function WelcomeScreen() {
             </Text>
 
             <View style={styles.buttons}>
-              <GlassButton
-                title="Get Started"
-                onPress={() => {}}
-              />
+            <GlassButton
+              title="Get Started"
+              onPress={() => navigation.navigate("Register")}
+            />
 
               <GlassButton
                 title="Explore App"
@@ -60,10 +64,12 @@ export default function WelcomeScreen() {
               />
             </View>
 
-            <Text style={styles.login}>
-              Already have an account?{" "}
-              <Text style={styles.loginGreen}>Login</Text>
-            </Text>
+            <Pressable onPress={() => navigation.navigate("Login")}>
+              <Text style={styles.login}>
+                Already have an account?{" "}
+                <Text style={styles.loginGreen}>Login</Text>
+              </Text>
+            </Pressable>
           </View>
         </LinearGradient>
       </ImageBackground>

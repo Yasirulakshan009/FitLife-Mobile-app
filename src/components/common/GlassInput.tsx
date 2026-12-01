@@ -1,4 +1,5 @@
-import React from "react";
+
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -7,6 +8,7 @@ import {
   ViewStyle,
   StyleProp,
   KeyboardTypeOptions,
+  Pressable,
 } from "react-native";
 import { BlurView } from "expo-blur";
 
@@ -29,22 +31,42 @@ export default function GlassInput({
   keyboardType = "default",
   style,
 }: GlassInputProps) {
+
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+
   return (
     <View style={[styles.container, style]}>
       <Text style={styles.label}>{label}</Text>
 
       <View style={styles.inputWrapper}>
         <BlurView intensity={25} tint="dark" style={styles.blur}>
-          <TextInput
-            style={styles.input}
-            placeholder={placeholder}
-            placeholderTextColor="#8A9690"
-            value={value}
-            onChangeText={onChangeText}
-            secureTextEntry={secureTextEntry}
-            keyboardType={keyboardType}
-            autoCapitalize="none"
-          />
+          <View style={styles.inputRow}>
+            <TextInput
+              style={styles.input}
+              placeholder={placeholder}
+              placeholderTextColor="#8A9690"
+              value={value}
+              onChangeText={onChangeText}
+              secureTextEntry={
+                secureTextEntry && !isPasswordVisible
+              }
+              keyboardType={keyboardType}
+              autoCapitalize="none"
+            />
+
+            {secureTextEntry && (
+              <Pressable
+                onPress={() =>
+                  setIsPasswordVisible(!isPasswordVisible)
+                }
+                style={styles.toggleButton}
+              >
+                <Text style={styles.toggleText}>
+                  {isPasswordVisible ? "Hide" : "Show"}
+                </Text>
+              </Pressable>
+            )}
+          </View>
         </BlurView>
       </View>
     </View>
@@ -75,10 +97,28 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingRight: 16,
+  },
+
   input: {
-    paddingHorizontal: 16,
+    flex: 1,
+    paddingLeft: 16,
     paddingVertical: 14,
     color: "#FFFFFF",
     fontSize: 15,
+  },
+
+  toggleButton: {
+    paddingLeft: 12,
+    paddingVertical: 10,
+  },
+
+  toggleText: {
+    color: "#4ADE80",
+    fontSize: 13,
+    fontWeight: "700",
   },
 });
