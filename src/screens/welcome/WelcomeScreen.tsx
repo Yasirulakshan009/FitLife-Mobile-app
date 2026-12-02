@@ -31,7 +31,7 @@ export default function WelcomeScreen() {
       "rgba(8, 20, 13, 0.40)",
       "#101713",
     ]}
-    locations={[0, 0.55, 1]}
+    locations={[0, 0.55, 0.60]}
     style={styles.overlay}
   >
           <View style={styles.content}>
@@ -90,14 +90,14 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   content: {
-    paddingHorizontal: 28,
-    paddingBottom: 40,
+    paddingHorizontal: 30,
+    paddingBottom: 50,
   },
   welcome: {
     color: "#A0ADA3",
     fontSize: 12,
     letterSpacing: 3,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   title: {
     ...Typography.display,
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     color: "#A0ADA3",
     textAlign: "center",
     marginTop: 22,
-    fontSize: 13,
+    fontSize: 14,
   },
   loginGreen: {
     color: "#4ADE80",
