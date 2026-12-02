@@ -31,7 +31,7 @@ export default function WelcomeScreen() {
       "rgba(8, 20, 13, 0.40)",
       "#101713",
     ]}
-    locations={[0, 0.55, 0.60]}
+    locations={[0, 0.55, 0.80]}
     style={styles.overlay}
   >
           <View style={styles.content}>

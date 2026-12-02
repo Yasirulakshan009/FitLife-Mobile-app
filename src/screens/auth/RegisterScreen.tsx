@@ -1,27 +1,117 @@
+
 import React, { useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  StatusBar,
-  ScrollView,
-  Pressable,
-} from "react-native";
+    View,
+    Text,
+    StyleSheet,
+    StatusBar,
+    ScrollView,
+    Pressable,
+    Alert,
+    KeyboardAvoidingView,
+    Platform,
+  } from "react-native";
+
+import {
+  createUserWithEmailAndPassword,
+  updateProfile,
+} from "firebase/auth";
 
 import GlassInput from "../../components/common/GlassInput";
 import GlassButton from "../../components/common/GlassButton";
 import { Typography } from "../../theme/typography";
 import { useNavigation } from "@react-navigation/native";
+import { auth } from "../../services/firebase/firebaseConfig";
 
 export default function RegisterScreen() {
   const navigation = useNavigation<any>();
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleRegister = async () => {
+    if (!name.trim() || !email.trim() || !password || !confirmPassword) {
+      Alert.alert("Missing Details", "Please fill in all fields.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      Alert.alert("Password Error", "Passwords do not match.");
+      return;
+    }
+
+    if (password.length < 6) {
+      Alert.alert(
+        "Weak Password",
+        "Password must contain at least 6 characters."
+      );
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        email.trim(),
+        password
+      );
+
+      await updateProfile(userCredential.user, {
+        displayName: name.trim(),
+      });
+
+      Alert.alert(
+        "Registration Successful!",
+        "Your FitLife account has been created.",
+        [
+          {
+            text: "Continue",
+            onPress: () => {
+              setName("");
+              setEmail("");
+              setPassword("");
+              setConfirmPassword("");
+      
+              navigation.navigate("Login");
+            },
+          },
+        ]
+      );
+
+      setName("");
+      setEmail("");
+      setPassword("");
+      setConfirmPassword("");
+
+    } catch (error: any) {
+      let message = "Something went wrong. Please try again.";
+
+      if (error.code === "auth/email-already-in-use") {
+        message = "This email address is already registered.";
+      } else if (error.code === "auth/invalid-email") {
+        message = "Please enter a valid email address.";
+      } else if (error.code === "auth/weak-password") {
+        message = "Please choose a stronger password.";
+      } else if (error.code === "auth/network-request-failed") {
+        message = "Please check your internet connection.";
+      }
+
+      Alert.alert("Registration Failed", message);
+
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <StatusBar barStyle="light-content" />
 
       <ScrollView
@@ -71,24 +161,25 @@ export default function RegisterScreen() {
           />
 
           <GlassButton
-            title="Create Account"
-            onPress={() => {}}
+            title={loading ? "Creating Account..." : "Create Account"}
+            onPress={handleRegister}
+            disabled={loading}
           />
         </View>
 
         <Pressable style={styles.loginLink}>
-        <Text style={styles.loginText}>
+          <Text style={styles.loginText}>
             Already have an account?{" "}
             <Text
-                style={styles.green}
-                onPress={() => navigation.navigate("Login")}
+              style={styles.green}
+              onPress={() => navigation.navigate("Login")}
             >
-                Login
+              Login
             </Text>
-        </Text>
+          </Text>
         </Pressable>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
