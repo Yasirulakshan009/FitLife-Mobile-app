@@ -13,19 +13,59 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 
 import {
+  ChartNoAxesColumnIncreasing,
+  UserRound,
+  ArrowUpRight,
   ScanLine,
   Sparkles,
   Utensils,
   PersonStanding,
-  ChartNoAxesColumnIncreasing,
-  UserRound,
-  ChevronRight,
 } from "lucide-react-native";
 
-import GlassCard from "../../components/common/GlassCard";
 import { auth } from "../../services/firebase/firebaseConfig";
 
-const GREEN = "#4ADE80";
+import { Colors } from "../../theme/colors";
+import { Spacing, Radius } from "../../theme/spacing";
+import { Typography } from "../../theme/typography";
+
+const quickActions = [
+  {
+    title: "Food Scanner",
+    subtitle: "Scan your meals",
+    color: "#762BDB",
+    secondColor: "#B36BFA",
+    border: "#D6B4FF",
+    glow: "#A75CFF",
+    Icon: ScanLine,
+  },
+  {
+    title: "AI Meal Ideas",
+    subtitle: "Discover healthy meals",
+    color: "#1557D6",
+    secondColor: "#4E9CFF",
+    border: "#9CC6FF",
+    glow: "#4A91FF",
+    Icon: Sparkles,
+  },
+  {
+    title: "Food Diary",
+    subtitle: "Manage your meals",
+    color: "#D91470",
+    secondColor: "#F45CA4",
+    border: "#FFADD0",
+    glow: "#FF4FA5",
+    Icon: Utensils,
+  },
+  {
+    title: "3D Body Avatar",
+    subtitle: "Explore your body",
+    color: "#007F9C",
+    secondColor: "#25BCD0",
+    border: "#8DE4ED",
+    glow: "#32C8E5",
+    Icon: PersonStanding,
+  },
+];
 
 export default function HomeScreen() {
   const userName = auth.currentUser?.displayName || "User";
@@ -34,49 +74,25 @@ export default function HomeScreen() {
     const hour = new Date().getHours();
 
     if (hour < 12) return "Good Morning";
-    if (hour < 17) return "Good Afternoon";
-    return "Good Evening";
+    if (hour < 16) return "Good Afternoon";
+    if (hour < 19) return "Good Evening";
+    return "Good Night";
   };
 
-  const quickActions = [
-    {
-      icon: ScanLine,
-      title: "Food Scanner",
-      subtitle: "Scan your meals",
-    },
-    {
-      icon: Sparkles,
-      title: "AI Meal Ideas",
-      subtitle: "Discover healthy meals",
-    },
-    {
-      icon: Utensils,
-      title: "Food Diary",
-      subtitle: "Manage your meals",
-    },
-    {
-      icon: PersonStanding,
-      title: "3D Body Avatar",
-      subtitle: "Explore your body",
-    },
-  ];
-
   return (
-    <ImageBackground
-      source={require("../../assets/images/home-bg.png")}
-      style={styles.container}
-      resizeMode="cover"
-    >
-      <StatusBar barStyle="light-content" />
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
 
       <LinearGradient
         colors={[
-          "rgba(3,10,6,0.58)",
-          "rgba(3,12,7,0.68)",
-          "rgba(3,10,6,0.86)",
+          "#A9CCFF",
+          "#C5DCFF",
+          "#E1ECFF",
+          "#F1F5FF",
+          "#C5DCFF",
         ]}
-        locations={[0, 0.48, 1]}
-        style={styles.overlay}
+        locations={[0, 0.12, 0.28, 0.60, 1]}
+        style={styles.backgroundGradient}
         pointerEvents="none"
       />
 
@@ -84,6 +100,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
+        {/* Header */}
         <View style={styles.header}>
           <View>
             <Text style={styles.greeting}>
@@ -100,57 +117,74 @@ export default function HomeScreen() {
           </View>
 
           <Pressable style={styles.profileButton}>
-            <UserRound size={23} color={GREEN} />
+            <UserRound
+              size={23}
+              color={Colors.light.primary}
+            />
           </Pressable>
         </View>
 
-        <GlassCard style={styles.nutritionCard} intensity={55}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>
-              Daily Nutrition
+        {/* Daily Nutrition Card */}
+        <ImageBackground
+          source={require("../../assets/images/daily-nutrition-girl.png")}
+          style={styles.nutritionImageCard}
+          imageStyle={styles.nutritionImage}
+          resizeMode="cover"
+        >
+          <View
+            pointerEvents="none"
+            style={styles.nutritionDarkOverlay}
+          />
+
+          <View style={styles.nutritionOverlay}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.nutritionWhiteTitle}>
+                Daily Nutrition
+              </Text>
+
+              <View style={styles.nutritionTodayBadge}>
+                <Text style={styles.nutritionTodayLabel}>
+                  TODAY
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.nutritionWhiteSubtitle}>
+              Your Daily Goal
             </Text>
 
-            <View style={styles.todayBadge}>
-              <Text style={styles.todayLabel}>
-                TODAY
-              </Text>
+            <Text style={styles.nutritionWhiteValue}>
+              Not set yet
+            </Text>
+
+            <Text style={styles.nutritionWhiteDescription}>
+              Complete your personal setup to calculate your calorie goal.
+            </Text>
+
+            <View style={styles.nutritionProgressBackground}>
+              <View style={styles.nutritionProgressFill} />
+            </View>
+
+            <View style={styles.macroContainer}>
+              <View>
+                <Text style={styles.nutritionMacroValue}>--</Text>
+                <Text style={styles.nutritionMacroLabel}>Protein</Text>
+              </View>
+
+              <View>
+                <Text style={styles.nutritionMacroValue}>--</Text>
+                <Text style={styles.nutritionMacroLabel}>Carbs</Text>
+              </View>
+
+              <View>
+                <Text style={styles.nutritionMacroValue}>--</Text>
+                <Text style={styles.nutritionMacroLabel}>Fat</Text>
+              </View>
             </View>
           </View>
+        </ImageBackground>
 
-          <Text style={styles.calorieTitle}>
-            Your Daily Goal
-          </Text>
-
-          <Text style={styles.calorieValue}>
-            Not set yet
-          </Text>
-
-          <Text style={styles.calorieSubtitle}>
-            Complete your personal setup to calculate your calorie goal.
-          </Text>
-
-          <View style={styles.progressBackground}>
-            <View style={styles.progressFill} />
-          </View>
-
-          <View style={styles.macroContainer}>
-            <View>
-              <Text style={styles.macroValue}>--</Text>
-              <Text style={styles.macroLabel}>Protein</Text>
-            </View>
-
-            <View>
-              <Text style={styles.macroValue}>--</Text>
-              <Text style={styles.macroLabel}>Carbs</Text>
-            </View>
-
-            <View>
-              <Text style={styles.macroValue}>--</Text>
-              <Text style={styles.macroLabel}>Fat</Text>
-            </View>
-          </View>
-        </GlassCard>
-
+        {/* Quick Actions */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
             Quick Actions
@@ -163,7 +197,7 @@ export default function HomeScreen() {
 
         <View style={styles.actionGrid}>
           {quickActions.map((item, index) => {
-            const Icon = item.icon;
+            const Icon = item.Icon;
 
             return (
               <Pressable
@@ -174,12 +208,59 @@ export default function HomeScreen() {
                 ]}
                 onPress={() => {}}
               >
-                <GlassCard
-                  style={styles.actionGlass}
-                  intensity={50}
+                <LinearGradient
+                  colors={[item.color, item.secondColor]}
+                  locations={[0, 1]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={[
+                    styles.actionGlass,
+                    {
+                      borderColor: item.border,
+                      shadowColor: item.glow,
+                    },
+                  ]}
                 >
-                  <View style={styles.actionIconContainer}>
-                    <Icon size={23} color={GREEN} />
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={[
+                      "rgba(255,255,255,0.42)",
+                      "rgba(255,255,255,0.13)",
+                      "rgba(255,255,255,0)",
+                    ]}
+                    locations={[0, 0.45, 1]}
+                    start={{ x: 0.5, y: 0 }}
+                    end={{ x: 0.5, y: 1 }}
+                    style={styles.topShine}
+                  />
+
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={[
+                      "rgba(255,255,255,0)",
+                      "rgba(255,255,255,0.25)",
+                      "rgba(255,255,255,0)",
+                    ]}
+                    locations={[0, 0.5, 1]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.diagonalShine}
+                  />
+
+                  <View style={styles.actionArrowContainer}>
+                    <ArrowUpRight
+                      size={20}
+                      color="#FFFFFF"
+                      strokeWidth={2.5}
+                    />
+                  </View>
+
+                  <View style={styles.iconContainer}>
+                    <Icon
+                      size={24}
+                      color={item.color}
+                      strokeWidth={2.5}
+                    />
                   </View>
 
                   <Text style={styles.actionTitle}>
@@ -189,28 +270,39 @@ export default function HomeScreen() {
                   <Text style={styles.actionSubtitle}>
                     {item.subtitle}
                   </Text>
-                </GlassCard>
+                </LinearGradient>
               </Pressable>
             );
           })}
         </View>
 
+        {/* Body Progress */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
             Body Progress
           </Text>
         </View>
 
-        <Pressable onPress={() => {}}>
-          <GlassCard
+        <Pressable
+          style={({ pressed }) => [
+            styles.progressPressable,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => {}}
+        >
+          <LinearGradient
+            colors={["#FFFFFF", "#EAF4FF", "#DCEEFF"]}
+            locations={[0, 0.5, 1]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={styles.progressCard}
-            intensity={50}
           >
             <View style={styles.bodyProgressContent}>
               <View style={styles.bodyIconContainer}>
                 <ChartNoAxesColumnIncreasing
-                  size={25}
-                  color={GREEN}
+                  size={24}
+                  color={Colors.light.primary}
+                  strokeWidth={2.3}
                 />
               </View>
 
@@ -224,24 +316,28 @@ export default function HomeScreen() {
                 </Text>
               </View>
 
-              <ChevronRight size={23} color={GREEN} />
+              <ArrowUpRight
+                size={22}
+                color={Colors.light.primary}
+                strokeWidth={2.3}
+              />
             </View>
-          </GlassCard>
+          </LinearGradient>
         </Pressable>
 
-        <View style={{ height: 25 }} />
+        <View style={styles.bottomSpace} />
       </ScrollView>
-    </ImageBackground>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#07110B",
+    backgroundColor: Colors.light.background,
   },
 
-  overlay: {
+  backgroundGradient: {
     position: "absolute",
     top: 0,
     left: 0,
@@ -250,51 +346,91 @@ const styles = StyleSheet.create({
   },
 
   scrollContent: {
-    paddingHorizontal: 22,
+    paddingHorizontal: Spacing.xl,
     paddingTop: 55,
     paddingBottom: 100,
   },
 
+  // Header
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 28,
-    marginTop: 10,
+    marginBottom: Spacing.xxl,
+    marginTop: Spacing.sm,
   },
 
   greeting: {
-    color: "rgba(230,245,235,0.90)",
-    fontSize: 14,
-    fontWeight: "500",
+    color: Colors.light.textSecondary,
+    fontSize: Typography.body.fontSize - 1,
+    fontWeight: "600",
   },
 
   userName: {
-    color: "#FFFFFF",
+    color: Colors.light.text,
     fontSize: 29,
     fontWeight: "800",
-    marginTop: 5,
+    marginTop: Spacing.xs,
   },
 
   headerSubtitle: {
-    color: "rgba(220, 235, 225, 0.70)",
-    fontSize: 13,
-    marginTop: 6,
+    color: Colors.light.textSecondary,
+    fontSize: Typography.caption.fontSize + 1,
+    fontWeight: "500",
+    marginTop: Spacing.xs,
   },
 
   profileButton: {
     width: 48,
     height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(8,30,17,0.48)",
+    borderRadius: Radius.full,
+    backgroundColor: Colors.light.glass,
     borderWidth: 1,
-    borderColor: "rgba(74,222,128,0.25)",
+    borderColor: Colors.light.glassBorder,
     alignItems: "center",
     justifyContent: "center",
+    elevation: 3,
   },
 
-  nutritionCard: {
-    marginBottom: 32,
+  // Daily Nutrition Card
+  nutritionImageCard: {
+    width: "100%",
+    height: 230,
+    borderRadius: 25,
+    overflow: "hidden",
+    marginBottom: Spacing.xl,
+    borderWidth: 1.5,
+    borderColor: Colors.light.glassBorder,
+    shadowColor: "#8749DB",
+    shadowOffset: {
+      width: 0,
+      height: 6,
+    },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+
+  nutritionImage: {
+    borderRadius: 25,
+  },
+
+  nutritionDarkOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.38)",
+    zIndex: 1,
+  },
+
+  nutritionOverlay: {
+    flex: 1,
+    padding: 15,
+    justifyContent: "center",
+    position: "relative",
+    zIndex: 2,
   },
 
   cardHeader: {
@@ -303,146 +439,233 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  cardTitle: {
+  nutritionWhiteTitle: {
     color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "700",
+    fontSize: 17,
+    fontWeight: "800",
+    textShadowColor: "rgba(0,0,0,0.65)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
   },
 
-  todayBadge: {
-    backgroundColor: "rgba(74,222,128,0.12)",
+  nutritionTodayBadge: {
+    backgroundColor: "rgba(255,255,255,0.20)",
     borderWidth: 1,
-    borderColor: "rgba(74,222,128,0.18)",
-    borderRadius: 20,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    borderColor: "rgba(255,255,255,0.55)",
+    borderRadius: Radius.full,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.xs + 1,
   },
 
-  todayLabel: {
-    color: GREEN,
-    fontSize: 10,
-    fontWeight: "700",
+  nutritionTodayLabel: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "800",
     letterSpacing: 1,
   },
 
-  calorieTitle: {
-    color: "rgba(230,245,235,0.70)",
-    fontSize: 13,
-    marginTop: 24,
+  nutritionWhiteSubtitle: {
+    color: "#FFFFFF",
+    fontSize: Typography.caption.fontSize,
+    fontWeight: "600",
+    marginTop: Spacing.md,
+    textShadowColor: "rgba(0,0,0,0.7)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
 
-  calorieValue: {
-    color: GREEN,
-    fontSize: 25,
-    fontWeight: "800",
-    marginTop: 5,
+  nutritionWhiteValue: {
+    color: "#FFFFFF",
+    fontSize: 24,
+    fontWeight: "900",
+    marginTop: Spacing.xs,
+    textShadowColor: "rgba(0,0,0,0.7)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
   },
 
-  calorieSubtitle: {
-    color: "rgba(220,235,225,0.70)",
-    fontSize: 12,
-    lineHeight: 19,
-    marginTop: 5,
+  nutritionWhiteDescription: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "500",
+    lineHeight: 16,
+    marginTop: Spacing.xs,
+    maxWidth: "78%",
+    textShadowColor: "rgba(0,0,0,0.8)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
 
-  progressBackground: {
-    height: 7,
-    backgroundColor: "rgba(255,255,255,0.09)",
-    borderRadius: 10,
-    marginTop: 20,
+  nutritionProgressBackground: {
+    height: 6,
+    backgroundColor: "rgba(255,255,255,0.35)",
+    borderRadius: Radius.full,
+    marginTop: Spacing.md,
     overflow: "hidden",
   },
 
-  progressFill: {
+  nutritionProgressFill: {
     width: "0%",
-    height: 7,
-    backgroundColor: GREEN,
-    borderRadius: 10,
+    height: 8,
+    backgroundColor: "#FFFFFF",
+    borderRadius: Radius.full,
+  },
+
+  nutritionMacroValue: {
+    color: "#FFFFFF",
+    fontSize: Typography.title.fontSize - 2,
+    fontWeight: "800",
+    textShadowColor: "rgba(0,0,0,0.7)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+
+  nutritionMacroLabel: {
+    color: "#FFFFFF",
+    fontSize: Typography.caption.fontSize,
+    fontWeight: "600",
+    marginTop: Spacing.xs,
+    textShadowColor: "rgba(0,0,0,0.7)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
 
   macroContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 22,
+    marginTop: Spacing.md,
   },
 
-  macroValue: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "700",
-  },
-
-  macroLabel: {
-    color: "rgba(220,235,225,0.90)",
-    fontSize: 13,
-    marginTop: 5,
-  },
-
+  // Section Headers
   sectionHeader: {
-    marginBottom: 16,
+    marginBottom: Spacing.md,
   },
 
   sectionTitle: {
-    color: "#FFFFFF",
-    fontSize: 20,
-    fontWeight: "700",
+    color: Colors.light.text,
+    fontSize: Typography.title.fontSize,
+    fontWeight: "800",
   },
 
   sectionSubtitle: {
-    color: "rgba(220,235,225,0.70)",
-    fontSize: 13,
-    marginTop: 5,
+    color: Colors.light.textSecondary,
+    fontSize: Typography.caption.fontSize + 1,
+    fontWeight: "600",
+    marginTop: Spacing.xs,
   },
 
+  // Quick Actions
   actionGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: 14,
-    marginBottom: 32,
+    rowGap: Spacing.md,
+    marginBottom: Spacing.xxl + 3,
   },
 
   actionCard: {
     width: "48%",
-    borderRadius: 20,
   },
 
   actionGlass: {
-    minHeight: 110,
-    justifyContent: "center",
+    minHeight: 130,
+    padding: Spacing.md + 1,
+    borderRadius: Radius.medium + 5,
+    borderWidth: 1.5,
+    overflow: "hidden",
+    shadowOffset: {
+      width: 0,
+      height: 6,
+    },
+    shadowOpacity: 0.27,
+    shadowRadius: 12,
+    elevation: 7,
   },
 
-  actionIconContainer: {
+  actionArrowContainer: {
+    position: "absolute",
+    top: Spacing.md + 1,
+    right: Spacing.md + 1,
+    zIndex: 5,
+  },
+
+  iconContainer: {
     width: 43,
     height: 43,
-    borderRadius: 14,
-    backgroundColor: "rgba(74,222,128,0.10)",
+    borderRadius: Radius.medium - 4,
+    backgroundColor: "rgba(255,255,255,0.9)",
     borderWidth: 1,
-    borderColor: "rgba(74,222,128,0.20)",
+    borderColor: "rgba(255,255,255,0.95)",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 13,
+    marginBottom: Spacing.sm,
+    shadowColor: "#000000",
+    shadowOffset: {
+      width: 0,
+      height: 3,
+    },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 3,
   },
 
   actionTitle: {
+    fontSize: Typography.body.fontSize - 1,
+    fontWeight: "800",
     color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "700",
   },
 
   actionSubtitle: {
-    color: "rgba(220,235,225,0.70)",
-    fontSize: 12,
-    marginTop: 6,
+    fontSize: Typography.caption.fontSize - 2,
+    fontWeight: "500",
+    color: "#FFFFFF",
+    marginTop: Spacing.xs,
+  },
+
+  topShine: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 65,
+  },
+
+  diagonalShine: {
+    position: "absolute",
+    top: -65,
+    left: 35,
+    width: 65,
+    height: 230,
+    transform: [{ rotate: "25deg" }],
+    opacity: 0.8,
   },
 
   pressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.92,
+    transform: [{ scale: 0.97 }],
+  },
+
+  // Body Progress
+  progressPressable: {
+    borderRadius: Radius.medium,
   },
 
   progressCard: {
-    marginBottom: 10,
+    width: "100%",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.medium,
+    borderWidth: 1.2,
+    borderColor: Colors.light.border,
+    overflow: "hidden",
+    shadowColor: Colors.light.primary,
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    elevation: 4,
   },
 
   bodyProgressContent: {
@@ -451,31 +674,37 @@ const styles = StyleSheet.create({
   },
 
   bodyIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
-    backgroundColor: "rgba(74,222,128,0.10)",
+    width: 44,
+    height: 44,
+    borderRadius: Radius.medium - 4,
+    backgroundColor: Colors.light.primaryLight,
     borderWidth: 1,
-    borderColor: "rgba(74,222,128,0.20)",
+    borderColor: Colors.light.border,
     alignItems: "center",
     justifyContent: "center",
   },
 
   bodyTextContainer: {
     flex: 1,
-    marginLeft: 13,
+    marginLeft: Spacing.md,
+    marginRight: Spacing.sm,
   },
 
   bodyTitle: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "700",
+    color: Colors.light.text,
+    fontSize: Typography.body.fontSize,
+    fontWeight: "800",
   },
 
   bodySubtitle: {
-    color: "rgba(220,235,225,0.70)",
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 5,
+    color: Colors.light.textSecondary,
+    fontSize: Typography.caption.fontSize - 1,
+    fontWeight: "500",
+    lineHeight: 16,
+    marginTop: Spacing.xs,
+  },
+
+  bottomSpace: {
+    height: 25,
   },
 });

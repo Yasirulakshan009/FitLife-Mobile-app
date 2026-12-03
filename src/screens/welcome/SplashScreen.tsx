@@ -72,33 +72,38 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#101713",
+    backgroundColor: "#F1F5FF",
   },
+
   welcome: {
     flex: 1,
   },
+
   splashOverlay: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "#101713",
+    backgroundColor: "#F1F5FF",
     justifyContent: "center",
     alignItems: "center",
     zIndex: 10,
   },
+
   logo: {
     flexDirection: "row",
     alignItems: "center",
   },
+
   fit: {
-    color: "#FFFFFF",
+    color: "#17365D",
     fontSize: 58,
     fontWeight: "800",
   },
+
   life: {
-    color: "#4ADE80",
+    color: "#007AFF",
     fontSize: 58,
     fontWeight: "800",
   },

@@ -24,9 +24,14 @@ import {
 
 import HomeScreen from "../screens/home/HomeScreen";
 
+import { Colors } from "../theme/colors";
+import { Spacing, Radius } from "../theme/spacing";
+import { Typography } from "../theme/typography";
+
 const Tab = createBottomTabNavigator();
 
-const GREEN = "#4ADE80";
+const APPLE_BLUE = Colors.light.primary;
+const ICON_DEFAULT = "#000000";
 
 function NutritionScreen() {
   return <PlaceholderScreen title="Nutrition" />;
@@ -71,8 +76,8 @@ function CustomTabBar({
   return (
     <View style={styles.tabBarPosition}>
       <BlurView
-        intensity={40}
-        tint="dark"
+        intensity={20}
+        tint="light"
         style={styles.tabBar}
       >
         {state.routes.map((route, index) => {
@@ -88,8 +93,8 @@ function CustomTabBar({
             >
               <Icon
                 size={isScan ? 40 : 22}
-                color={focused ? GREEN : "#FFFFFF"}
-                strokeWidth={focused ? 2.5 : 2}
+                color={focused ? APPLE_BLUE : ICON_DEFAULT}
+                strokeWidth={focused ? 3 : 2.5}
               />
 
               {!isScan && (
@@ -118,53 +123,32 @@ export default function MainTabNavigator() {
         headerShown: false,
       }}
     >
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-      />
-
-      <Tab.Screen
-        name="Nutrition"
-        component={NutritionScreen}
-      />
-
-      <Tab.Screen
-        name="Scan"
-        component={ScanScreen}
-      />
-
-      <Tab.Screen
-        name="Body"
-        component={BodyScreen}
-      />
-
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-      />
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Nutrition" component={NutritionScreen} />
+      <Tab.Screen name="Scan" component={ScanScreen} />
+      <Tab.Screen name="Body" component={BodyScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
 }
 
 const styles = StyleSheet.create({
-
   placeholder: {
     flex: 1,
-    backgroundColor: "#101713",
+    backgroundColor: Colors.light.background,
     justifyContent: "center",
     alignItems: "center",
   },
 
   placeholderTitle: {
-    color: "#F4F7F4",
-    fontSize: 26,
-    fontWeight: "700",
+    color: Colors.light.text,
+    ...Typography.heading,
   },
 
   placeholderSubtitle: {
-    color: GREEN,
-    fontSize: 14,
-    marginTop: 8,
+    color: APPLE_BLUE,
+    ...Typography.caption,
+    marginTop: Spacing.sm,
   },
 
   tabBarPosition: {
@@ -178,20 +162,28 @@ const styles = StyleSheet.create({
   tabBar: {
     width: "90%",
     height: 65,
-    borderRadius: 40,
+    borderRadius: Radius.extraLarge,
     overflow: "hidden",
 
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
 
-    backgroundColor: "rgba(8,18,12,0.55)",
+    backgroundColor: Colors.light.glass,
 
     borderWidth: 1,
-    borderColor: "rgba(210,255,220,0.16)",
+    borderColor: Colors.light.glassBorder,
 
-    paddingHorizontal: 8,
-    elevation: 18,
+    paddingHorizontal: Spacing.sm,
+
+    shadowColor: "#7189B8",
+    shadowOffset: {
+      width: 0,
+      height: 5,
+    },
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    elevation: 12,
   },
 
   tabItem: {
@@ -199,17 +191,16 @@ const styles = StyleSheet.create({
     height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: Spacing.xs,
   },
 
   tabLabel: {
-    color: "#FFFFFF",
-    fontSize: 10,
+    color: ICON_DEFAULT,
+    fontSize: Typography.caption.fontSize - 2,
     fontWeight: "600",
   },
 
   activeLabel: {
-    color: GREEN,
+    color: APPLE_BLUE,
   },
-
 });

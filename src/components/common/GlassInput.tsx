@@ -10,7 +10,12 @@ import {
   KeyboardTypeOptions,
   Pressable,
 } from "react-native";
+
 import { BlurView } from "expo-blur";
+
+import { Colors } from "../../theme/colors";
+import { Spacing, Radius } from "../../theme/spacing";
+import { Typography } from "../../theme/typography";
 
 interface GlassInputProps {
   label: string;
@@ -31,7 +36,6 @@ export default function GlassInput({
   keyboardType = "default",
   style,
 }: GlassInputProps) {
-
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
   return (
@@ -39,12 +43,12 @@ export default function GlassInput({
       <Text style={styles.label}>{label}</Text>
 
       <View style={styles.inputWrapper}>
-        <BlurView intensity={25} tint="dark" style={styles.blur}>
+        <BlurView intensity={35} tint="light" style={styles.blur}>
           <View style={styles.inputRow}>
             <TextInput
               style={styles.input}
               placeholder={placeholder}
-              placeholderTextColor="#8A9690"
+              placeholderTextColor="#8295AB"
               value={value}
               onChangeText={onChangeText}
               secureTextEntry={
@@ -76,20 +80,21 @@ export default function GlassInput({
 const styles = StyleSheet.create({
   container: {
     width: "100%",
-    gap: 8,
+    gap: Spacing.sm,
   },
 
   label: {
-    color: "#E5EDE7",
-    fontSize: 14,
+    ...Typography.body,
+    color: Colors.light.text,
     fontWeight: "600",
   },
 
   inputWrapper: {
-    borderRadius: 16,
+    borderRadius: Radius.medium,
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.15)",
+    borderWidth: 1.2,
+    borderColor: Colors.light.border,
+    backgroundColor: Colors.light.glass,
   },
 
   blur: {
@@ -100,25 +105,25 @@ const styles = StyleSheet.create({
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingRight: 16,
+    paddingRight: Spacing.lg,
   },
 
   input: {
     flex: 1,
-    paddingLeft: 16,
+    paddingLeft: Spacing.lg,
     paddingVertical: 14,
-    color: "#FFFFFF",
-    fontSize: 15,
+    color: Colors.light.text,
+    fontSize: Typography.body.fontSize,
   },
 
   toggleButton: {
-    paddingLeft: 12,
-    paddingVertical: 10,
+    paddingLeft: Spacing.md,
+    paddingVertical: Spacing.md,
   },
 
   toggleText: {
-    color: "#4ADE80",
-    fontSize: 13,
+    color: Colors.light.primary,
+    fontSize: Typography.caption.fontSize + 1,
     fontWeight: "700",
   },
 });

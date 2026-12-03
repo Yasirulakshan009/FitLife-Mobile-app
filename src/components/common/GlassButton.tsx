@@ -1,6 +1,12 @@
-
 import React from "react";
-import { Text, Pressable, StyleSheet, ViewStyle, StyleProp } from "react-native";
+import {
+  Text,
+  Pressable,
+  StyleSheet,
+  ViewStyle,
+  StyleProp,
+} from "react-native";
+
 import { BlurView } from "expo-blur";
 
 interface GlassButtonProps {
@@ -27,7 +33,7 @@ export default function GlassButton({
       style={({ pressed }) => [
         styles.wrapper,
         isPrimary ? styles.primary : styles.glassBorder,
-        pressed && styles.pressed,
+        pressed && (isPrimary ? styles.pressed : styles.glassPressed),
         disabled && styles.disabled,
         style,
       ]}
@@ -35,7 +41,11 @@ export default function GlassButton({
       {isPrimary ? (
         <Text style={styles.primaryText}>{title}</Text>
       ) : (
-        <BlurView intensity={30} tint="dark" style={styles.glass}>
+        <BlurView
+          intensity={35}
+          tint="light"
+          style={styles.glass}
+        >
           <Text style={styles.glassText}>{title}</Text>
         </BlurView>
       )}
@@ -53,13 +63,23 @@ const styles = StyleSheet.create({
   },
 
   primary: {
-    backgroundColor: "#22C55E",
+    backgroundColor: "#007AFF",
+    borderWidth: 1,
+    borderColor: "#3695FF",
+    shadowColor: "#007AFF",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 5,
   },
 
   glassBorder: {
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-    backgroundColor: "rgba(255,255,255,0.07)",
+    borderColor: "rgba(255,255,255,0.55)",
+    backgroundColor: "rgba(255,255,255,0.16)",
   },
 
   glass: {
@@ -70,7 +90,7 @@ const styles = StyleSheet.create({
   },
 
   primaryText: {
-    color: "#071A0D",
+    color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "700",
   },
@@ -79,14 +99,26 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "600",
+    textShadowColor: "rgba(0,0,0,0.3)",
+    textShadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    textShadowRadius: 3,
   },
 
   pressed: {
-    opacity: 0.75,
+    opacity: 0.85,
     transform: [{ scale: 0.98 }],
+    backgroundColor: "#0063D1",
   },
 
   disabled: {
     opacity: 0.45,
+  },
+
+  glassPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
   },
 });

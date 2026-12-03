@@ -1,18 +1,21 @@
+
 import React from "react";
 import {
   NavigationContainer,
-  DarkTheme,
+  DefaultTheme,
 } from "@react-navigation/native";
 
 import RootNavigator from "./src/navigation/RootNavigator";
 
 const FitLifeTheme = {
-  ...DarkTheme,
+  ...DefaultTheme,
   colors: {
-    ...DarkTheme.colors,
-    background: "#101713",
-    card: "#101713",
-    border: "#101713",
+    ...DefaultTheme.colors,
+    background: "#F1F5FF",
+    card: "#FFFFFF",
+    border: "#B8D9FF",
+    primary: "#007AFF",
+    text: "#17365D",
   },
 };
 

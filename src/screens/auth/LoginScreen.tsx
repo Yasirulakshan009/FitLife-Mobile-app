@@ -109,14 +109,14 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.logo}>
-          Fit<Text style={styles.green}>Life</Text>
+          Fit<Text style={styles.blue}>Life</Text>
         </Text>
 
         <Text style={styles.title}>Welcome Back!</Text>
@@ -161,7 +161,7 @@ export default function LoginScreen() {
         <Text style={styles.registerText}>
           Don't have an account?{" "}
           <Text
-            style={styles.green}
+            style={styles.blue}
             onPress={() => navigation.navigate("Register")}
           >
             Register
@@ -175,7 +175,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#101713",
+    backgroundColor: "#F1F5FF",
   },
 
   content: {
@@ -188,25 +188,25 @@ const styles = StyleSheet.create({
   logo: {
     fontSize: 36,
     fontWeight: "800",
-    color: "#FFFFFF",
+    color: "#17365D",
     textAlign: "center",
     marginBottom: 55,
   },
 
-  green: {
-    color: "#4ADE80",
+  blue: {
+    color: "#007AFF",
     fontWeight: "700",
   },
 
   title: {
     ...Typography.heading,
-    color: "#FFFFFF",
+    color: "#17365D",
     textAlign: "center",
   },
 
   description: {
     ...Typography.body,
-    color: "#A0ADA3",
+    color: "#526B89",
     textAlign: "center",
     marginTop: 10,
   },
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   },
 
   registerText: {
-    color: "#A0ADA3",
+    color: "#526B89",
     textAlign: "center",
     marginTop: 30,
     fontSize: 14,
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   },
 
   forgotPasswordText: {
-    color: "#4ADE80",
+    color: "#007AFF",
     fontSize: 13,
     fontWeight: "600",
   },

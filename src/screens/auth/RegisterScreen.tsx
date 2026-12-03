@@ -1,16 +1,16 @@
 
 import React, { useState } from "react";
 import {
-    View,
-    Text,
-    StyleSheet,
-    StatusBar,
-    ScrollView,
-    Pressable,
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-  } from "react-native";
+  View,
+  Text,
+  StyleSheet,
+  StatusBar,
+  ScrollView,
+  Pressable,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+} from "react-native";
 
 import {
   createUserWithEmailAndPassword,
@@ -75,7 +75,7 @@ export default function RegisterScreen() {
               setEmail("");
               setPassword("");
               setConfirmPassword("");
-      
+
               navigation.navigate("Login");
             },
           },
@@ -112,14 +112,14 @@ export default function RegisterScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.logo}>
-          Fit<Text style={styles.green}>Life</Text>
+          Fit<Text style={styles.blue}>Life</Text>
         </Text>
 
         <Text style={styles.title}>Create Account</Text>
@@ -171,7 +171,7 @@ export default function RegisterScreen() {
           <Text style={styles.loginText}>
             Already have an account?{" "}
             <Text
-              style={styles.green}
+              style={styles.blue}
               onPress={() => navigation.navigate("Login")}
             >
               Login
@@ -186,7 +186,7 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#101713",
+    backgroundColor: "#F1F5FF",
   },
 
   content: {
@@ -199,25 +199,25 @@ const styles = StyleSheet.create({
   logo: {
     fontSize: 36,
     fontWeight: "800",
-    color: "#FFFFFF",
+    color: "#17365D",
     textAlign: "center",
     marginBottom: 35,
   },
 
-  green: {
-    color: "#4ADE80",
+  blue: {
+    color: "#007AFF",
     fontWeight: "700",
   },
 
   title: {
     ...Typography.heading,
-    color: "#FFFFFF",
+    color: "#17365D",
     textAlign: "center",
   },
 
   description: {
     ...Typography.body,
-    color: "#A0ADA3",
+    color: "#526B89",
     textAlign: "center",
     marginTop: 10,
   },
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   },
 
   loginText: {
-    color: "#A0ADA3",
+    color: "#526B89",
     fontSize: 14,
   },
 });
