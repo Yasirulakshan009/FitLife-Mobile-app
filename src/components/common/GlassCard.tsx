@@ -1,6 +1,11 @@
 
 import React from "react";
-import { View, StyleSheet, ViewStyle, StyleProp } from "react-native";
+import {
+  View,
+  StyleSheet,
+  ViewStyle,
+  StyleProp,
+} from "react-native";
 import { BlurView } from "expo-blur";
 
 interface GlassCardProps {
@@ -12,7 +17,7 @@ interface GlassCardProps {
 export default function GlassCard({
   children,
   style,
-  intensity = 25,
+  intensity = 45,
 }: GlassCardProps) {
   return (
     <View style={[styles.wrapper, style]}>
@@ -34,7 +39,8 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
+    borderColor: "rgba(190, 255, 209, 0.2)",
+    backgroundColor: "rgba(8,20,13,0.20)",
   },
 
   glass: {
@@ -44,6 +50,6 @@ const styles = StyleSheet.create({
 
   content: {
     padding: 20,
-    backgroundColor: "rgba(255,255,255,0.07)",
+    backgroundColor: "rgba(8,20,13,0.12)",
   },
 });

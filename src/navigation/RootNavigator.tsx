@@ -7,6 +7,8 @@ import WelcomeScreen from "../screens/welcome/WelcomeScreen";
 import LoginScreen from "../screens/auth/LoginScreen";
 import RegisterScreen from "../screens/auth/RegisterScreen";
 
+import MainTabNavigator from "./MainTabNavigator";
+
 const Stack = createNativeStackNavigator();
 
 export default function RootNavigator() {
@@ -35,6 +37,11 @@ export default function RootNavigator() {
       <Stack.Screen
         name="Register"
         component={RegisterScreen}
+      />
+
+      <Stack.Screen
+        name="Main"
+        component={MainTabNavigator}
       />
     </Stack.Navigator>
   );

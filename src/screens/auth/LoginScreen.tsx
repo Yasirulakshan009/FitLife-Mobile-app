@@ -45,10 +45,10 @@ export default function LoginScreen() {
         password
       );
 
-      Alert.alert(
-        "Login Successful!",
-        "Welcome back to FitLife."
-      );
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Main" }],
+      });
 
     } catch (error: any) {
       let message = "Something went wrong. Please try again.";
