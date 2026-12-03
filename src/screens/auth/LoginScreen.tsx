@@ -45,10 +45,6 @@ export default function LoginScreen() {
         password
       );
 
-      navigation.reset({
-        index: 0,
-        routes: [{ name: "Main" }],
-      });
 
     } catch (error: any) {
       let message = "Something went wrong. Please try again.";

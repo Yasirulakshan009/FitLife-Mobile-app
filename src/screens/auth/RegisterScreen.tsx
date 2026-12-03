@@ -32,17 +32,18 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleRegister = async () => {
+  
+const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password || !confirmPassword) {
       Alert.alert("Missing Details", "Please fill in all fields.");
       return;
     }
-
+  
     if (password !== confirmPassword) {
       Alert.alert("Password Error", "Passwords do not match.");
       return;
     }
-
+  
     if (password.length < 6) {
       Alert.alert(
         "Weak Password",
@@ -50,46 +51,23 @@ export default function RegisterScreen() {
       );
       return;
     }
-
+  
     try {
       setLoading(true);
-
+  
       const userCredential = await createUserWithEmailAndPassword(
         auth,
         email.trim(),
         password
       );
-
+  
       await updateProfile(userCredential.user, {
         displayName: name.trim(),
       });
-
-      Alert.alert(
-        "Registration Successful!",
-        "Your FitLife account has been created.",
-        [
-          {
-            text: "Continue",
-            onPress: () => {
-              setName("");
-              setEmail("");
-              setPassword("");
-              setConfirmPassword("");
-
-              navigation.navigate("Login");
-            },
-          },
-        ]
-      );
-
-      setName("");
-      setEmail("");
-      setPassword("");
-      setConfirmPassword("");
-
+  
     } catch (error: any) {
       let message = "Something went wrong. Please try again.";
-
+  
       if (error.code === "auth/email-already-in-use") {
         message = "This email address is already registered.";
       } else if (error.code === "auth/invalid-email") {
@@ -99,14 +77,14 @@ export default function RegisterScreen() {
       } else if (error.code === "auth/network-request-failed") {
         message = "Please check your internet connection.";
       }
-
+  
       Alert.alert("Registration Failed", message);
-
+  
     } finally {
       setLoading(false);
     }
   };
-
+  
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -167,15 +145,13 @@ export default function RegisterScreen() {
           />
         </View>
 
-        <Pressable style={styles.loginLink}>
+        <Pressable
+          style={styles.loginLink}
+          onPress={() => navigation.navigate("Login")}
+        >
           <Text style={styles.loginText}>
             Already have an account?{" "}
-            <Text
-              style={styles.blue}
-              onPress={() => navigation.navigate("Login")}
-            >
-              Login
-            </Text>
+            <Text style={styles.blue}>Login</Text>
           </Text>
         </Pressable>
       </ScrollView>

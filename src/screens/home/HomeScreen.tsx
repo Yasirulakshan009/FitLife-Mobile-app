@@ -1,5 +1,5 @@
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -22,11 +22,18 @@ import {
   PersonStanding,
 } from "lucide-react-native";
 
-import { auth } from "../../services/firebase/firebaseConfig";
-
 import { Colors } from "../../theme/colors";
 import { Spacing, Radius } from "../../theme/spacing";
 import { Typography } from "../../theme/typography";
+import { doc, onSnapshot } from "firebase/firestore";
+import { auth, db } from "../../services/firebase/firebaseConfig";
+
+interface NutritionGoals {
+  dailyCalories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
 
 const quickActions = [
   {
@@ -68,7 +75,78 @@ const quickActions = [
 ];
 
 export default function HomeScreen() {
-  const userName = auth.currentUser?.displayName || "User";
+  const user = auth.currentUser;
+  const userName = user?.displayName || "User";
+
+  const [nutritionGoals, setNutritionGoals] =
+    useState<NutritionGoals | null>(null);
+
+  const [loadingGoals, setLoadingGoals] = useState(true);
+  const [goalsError, setGoalsError] = useState(false);
+
+  // Temporary intake values.
+  // These will be connected to Food Diary later.
+  const [consumedCalories] = useState(0);
+  const [consumedProtein] = useState(0);
+  const [consumedCarbs] = useState(0);
+  const [consumedFat] = useState(0);
+
+  useEffect(() => {
+    if (!user) {
+      setLoadingGoals(false);
+      return;
+    }
+
+    const userRef = doc(db, "users", user.uid);
+
+    const unsubscribe = onSnapshot(
+      userRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          const goals = data.nutritionGoals;
+
+          if (goals) {
+            setNutritionGoals({
+              dailyCalories: goals.dailyCalories,
+              protein: goals.protein,
+              carbs: goals.carbs,
+              fat: goals.fat,
+            });
+          } else {
+            setNutritionGoals(null);
+          }
+        } else {
+          setNutritionGoals(null);
+        }
+
+        setGoalsError(false);
+        setLoadingGoals(false);
+      },
+      (error) => {
+        console.log("Nutrition goals loading error:", error);
+        setGoalsError(true);
+        setLoadingGoals(false);
+      }
+    );
+
+    return unsubscribe;
+  }, [user?.uid]);
+
+  const calorieProgress =
+    nutritionGoals && nutritionGoals.dailyCalories > 0
+      ? Math.min(
+          (consumedCalories / nutritionGoals.dailyCalories) * 100,
+          100
+        )
+      : 0;
+
+  const remainingCalories = nutritionGoals
+    ? Math.max(
+        nutritionGoals.dailyCalories - consumedCalories,
+        0
+      )
+    : 0;
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -137,6 +215,7 @@ export default function HomeScreen() {
           />
 
           <View style={styles.nutritionOverlay}>
+            {/* Card Header */}
             <View style={styles.cardHeader}>
               <Text style={styles.nutritionWhiteTitle}>
                 Daily Nutrition
@@ -149,36 +228,98 @@ export default function HomeScreen() {
               </View>
             </View>
 
+            {/* Daily Calories */}
             <Text style={styles.nutritionWhiteSubtitle}>
-              Your Daily Goal
+              Daily Calories
             </Text>
 
+            {/* Daily Calories Value */}
             <Text style={styles.nutritionWhiteValue}>
-              Not set yet
+            {loadingGoals
+                ? "Loading..."
+                : goalsError
+                ? "Unable to load"
+                : nutritionGoals
+                ? (
+                    <>
+                    <Text style={styles.consumedBlue}>
+                        {consumedCalories.toLocaleString()}
+                    </Text>
+                    {" / "}
+                    {nutritionGoals.dailyCalories.toLocaleString()} kcal
+                    </>
+                )
+                : "Not set yet"}
             </Text>
 
-            <Text style={styles.nutritionWhiteDescription}>
-              Complete your personal setup to calculate your calorie goal.
+            {/* Calories Information */}
+            <View style={styles.calorieInfoRow}>
+            <Text style={styles.calorieInfoText}>
+                Calories consumed
             </Text>
 
-            <View style={styles.nutritionProgressBackground}>
-              <View style={styles.nutritionProgressFill} />
+            <Text style={styles.calorieRemainingText}>
+                {loadingGoals || goalsError || !nutritionGoals
+                ? "--"
+                : `${remainingCalories.toLocaleString()} left`}
+            </Text>
             </View>
 
+            {/* Calorie Progress Bar */}
+            <View style={styles.nutritionProgressBackground}>
+            <View
+                style={[
+                styles.nutritionProgressFill,
+                { width: `${calorieProgress}%` },
+                ]}
+            />
+            </View>
+
+            {/* Macronutrients */}
             <View style={styles.macroContainer}>
               <View>
-                <Text style={styles.nutritionMacroValue}>--</Text>
-                <Text style={styles.nutritionMacroLabel}>Protein</Text>
+                <Text style={styles.nutritionMacroValue}>
+                  <Text style={styles.consumedBlue}>
+                    {consumedProtein}
+                  </Text>
+                  {nutritionGoals
+                    ? ` / ${nutritionGoals.protein}g`
+                    : " / --"}
+                </Text>
+
+                <Text style={styles.nutritionMacroLabel}>
+                  Protein
+                </Text>
               </View>
 
               <View>
-                <Text style={styles.nutritionMacroValue}>--</Text>
-                <Text style={styles.nutritionMacroLabel}>Carbs</Text>
+                <Text style={styles.nutritionMacroValue}>
+                  <Text style={styles.consumedBlue}>
+                    {consumedCarbs}
+                  </Text>
+                  {nutritionGoals
+                    ? ` / ${nutritionGoals.carbs}g`
+                    : " / --"}
+                </Text>
+
+                <Text style={styles.nutritionMacroLabel}>
+                  Carbs
+                </Text>
               </View>
 
               <View>
-                <Text style={styles.nutritionMacroValue}>--</Text>
-                <Text style={styles.nutritionMacroLabel}>Fat</Text>
+                <Text style={styles.nutritionMacroValue}>
+                  <Text style={styles.consumedBlue}>
+                    {consumedFat}
+                  </Text>
+                  {nutritionGoals
+                    ? ` / ${nutritionGoals.fat}g`
+                    : " / --"}
+                </Text>
+
+                <Text style={styles.nutritionMacroLabel}>
+                  Fat
+                </Text>
               </View>
             </View>
           </View>
@@ -468,7 +609,7 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: Typography.caption.fontSize,
     fontWeight: "600",
-    marginTop: Spacing.md,
+    marginTop: Spacing.sm,
     textShadowColor: "rgba(0,0,0,0.7)",
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
@@ -476,7 +617,7 @@ const styles = StyleSheet.create({
 
   nutritionWhiteValue: {
     color: "#FFFFFF",
-    fontSize: 24,
+    fontSize: 25,
     fontWeight: "900",
     marginTop: Spacing.xs,
     textShadowColor: "rgba(0,0,0,0.7)",
@@ -484,36 +625,28 @@ const styles = StyleSheet.create({
     textShadowRadius: 4,
   },
 
-  nutritionWhiteDescription: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontWeight: "500",
-    lineHeight: 16,
-    marginTop: Spacing.xs,
-    maxWidth: "78%",
-    textShadowColor: "rgba(0,0,0,0.8)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+  consumedBlue: {
+    color: "#60A5FA",
+    fontWeight: "900",
   },
 
   nutritionProgressBackground: {
     height: 6,
-    backgroundColor: "rgba(255,255,255,0.35)",
+    backgroundColor: "rgba(255, 255, 255, 0.41)",
     borderRadius: Radius.full,
-    marginTop: Spacing.md,
+    marginTop: Spacing.sm,
     overflow: "hidden",
   },
 
   nutritionProgressFill: {
-    width: "0%",
-    height: 8,
-    backgroundColor: "#FFFFFF",
+    height: 6,
+    backgroundColor: "#60A5FA",
     borderRadius: Radius.full,
   },
 
   nutritionMacroValue: {
     color: "#FFFFFF",
-    fontSize: Typography.title.fontSize - 2,
+    fontSize: Typography.title.fontSize - 1,
     fontWeight: "800",
     textShadowColor: "rgba(0,0,0,0.7)",
     textShadowOffset: { width: 0, height: 1 },
@@ -706,5 +839,24 @@ const styles = StyleSheet.create({
 
   bottomSpace: {
     height: 25,
+  },
+
+  calorieInfoRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: Spacing.sm,
+  },
+  
+  calorieInfoText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  
+  calorieRemainingText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
   },
 });
