@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, Animated } from "react-native";
 import WelcomeScreen from "./WelcomeScreen";
@@ -72,7 +71,7 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F1F5FF",
+    backgroundColor: "#E6E8F2",
   },
 
   welcome: {
@@ -85,7 +84,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "#F1F5FF",
+    backgroundColor: "#E6E8F2",
     justifyContent: "center",
     alignItems: "center",
     zIndex: 10,
@@ -97,13 +96,13 @@ const styles = StyleSheet.create({
   },
 
   fit: {
-    color: "#17365D",
+    color: "#4A55D6",
     fontSize: 58,
     fontWeight: "800",
   },
 
   life: {
-    color: "#007AFF",
+    color: "#5F7CEA",
     fontSize: 58,
     fontWeight: "800",
   },

@@ -1,17 +1,17 @@
 export const Colors = {
   light: {
-    background: "#F1F5FF",
+    background: "#E6E8F2",
     surface: "#FFFFFF",
 
-    glass: "rgba(255, 255, 255, 0.2)",
-    glassBorder: "rgba(255,255,255,0.95)",
+    glass: "rgba(255, 255, 255, 0.75)",
+    glassBorder: "rgba(255, 255, 255, 0.95)",
 
-    primary: "#007AFF",
-    primaryLight: "#EAF4FF",
+    primary: "#4A55D6",
+    primaryLight: "#EEF0FF",
 
-    text: "#17365D",
+    text: "#000000",
     textSecondary: "#526B89",
-    border: "#B8D9FF",
+    border: "#C5CBF5",
 
     success: "#34C759",
     warning: "#FF9F0A",

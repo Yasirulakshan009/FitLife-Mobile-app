@@ -1,4 +1,3 @@
-
 import React from "react";
 import {
   View,
@@ -86,7 +85,7 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F1F5FF",
+    backgroundColor: "#E6E8F2",
   },
 
   background: {
@@ -104,7 +103,7 @@ const styles = StyleSheet.create({
   },
 
   welcome: {
-    color: "#C5DFFF",
+    color: "#C5C9F5",
     fontSize: 12,
     letterSpacing: 3,
     fontWeight: "700",
@@ -117,7 +116,7 @@ const styles = StyleSheet.create({
   },
 
   blue: {
-    color: "#007AFF",
+    color: "#5F7CEA",
   },
 
   tagline: {
@@ -129,7 +128,7 @@ const styles = StyleSheet.create({
 
   description: {
     ...Typography.body,
-    color: "#E0ECFA",
+    color: "#E6E8F2",
     lineHeight: 22,
     marginTop: 12,
   },
@@ -140,14 +139,14 @@ const styles = StyleSheet.create({
   },
 
   login: {
-    color: "#D5E4F5",
+    color: "#E0E2F5",
     textAlign: "center",
     marginTop: 22,
     fontSize: 14,
   },
 
   loginBlue: {
-    color: "#007AFF",
+    color: "#5F7CEA",
     fontWeight: "700",
   },
 });

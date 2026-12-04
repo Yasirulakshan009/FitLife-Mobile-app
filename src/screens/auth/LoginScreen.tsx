@@ -45,7 +45,6 @@ export default function LoginScreen() {
         password
       );
 
-
     } catch (error: any) {
       let message = "Something went wrong. Please try again.";
 
@@ -171,7 +170,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F1F5FF",
+    backgroundColor: "#E6E8F2",
   },
 
   content: {
@@ -184,19 +183,19 @@ const styles = StyleSheet.create({
   logo: {
     fontSize: 36,
     fontWeight: "800",
-    color: "#17365D",
+    color: "#4A55D6",
     textAlign: "center",
     marginBottom: 55,
   },
 
   blue: {
-    color: "#007AFF",
+    color: "#5F7CEA",
     fontWeight: "700",
   },
 
   title: {
     ...Typography.heading,
-    color: "#17365D",
+    color: "#000000",
     textAlign: "center",
   },
 
@@ -225,7 +224,7 @@ const styles = StyleSheet.create({
   },
 
   forgotPasswordText: {
-    color: "#007AFF",
+    color: "#4A55D6",
     fontSize: 13,
     fontWeight: "600",
   },

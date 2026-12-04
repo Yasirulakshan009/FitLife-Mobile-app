@@ -1,4 +1,3 @@
-
 import React from "react";
 import {
   View,
@@ -45,12 +44,12 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.glassBorder,
     backgroundColor: Colors.light.glass,
 
-    shadowColor: "#6478A0",
+    shadowColor: "#5B6FE0",
     shadowOffset: {
       width: 0,
       height: 6,
     },
-    shadowOpacity: 0.10,
+    shadowOpacity: 0.4,
     shadowRadius: 15,
     elevation: 4,
   },

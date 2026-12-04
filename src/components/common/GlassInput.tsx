@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   View,
@@ -93,7 +92,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.medium,
     overflow: "hidden",
     borderWidth: 1.2,
-    borderColor: Colors.light.border,
+    borderColor: "#C5CBF5",
     backgroundColor: Colors.light.glass,
   },
 
@@ -122,7 +121,7 @@ const styles = StyleSheet.create({
   },
 
   toggleText: {
-    color: Colors.light.primary,
+    color: "#4A55D6",
     fontSize: Typography.caption.fontSize + 1,
     fontWeight: "700",
   },

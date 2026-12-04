@@ -8,6 +8,7 @@ import {
 } from "react-native";
 
 import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 
 interface GlassButtonProps {
   title: string;
@@ -39,13 +40,16 @@ export default function GlassButton({
       ]}
     >
       {isPrimary ? (
-        <Text style={styles.primaryText}>{title}</Text>
-      ) : (
-        <BlurView
-          intensity={35}
-          tint="light"
-          style={styles.glass}
+        <LinearGradient
+          colors={["#4A55D6", "#5F7CEA"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.gradient}
         >
+          <Text style={styles.primaryText}>{title}</Text>
+        </LinearGradient>
+      ) : (
+        <BlurView intensity={35} tint="light" style={styles.glass}>
           <Text style={styles.glassText}>{title}</Text>
         </BlurView>
       )}
@@ -63,17 +67,23 @@ const styles = StyleSheet.create({
   },
 
   primary: {
-    backgroundColor: "#007AFF",
     borderWidth: 1,
-    borderColor: "#3695FF",
-    shadowColor: "#007AFF",
+    borderColor: "#5F7CEA",
+    shadowColor: "#5B6FE0",
     shadowOffset: {
       width: 0,
       height: 4,
     },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.4,
     shadowRadius: 8,
     elevation: 5,
+  },
+
+  gradient: {
+    width: "100%",
+    minHeight: 54,
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   glassBorder: {
@@ -110,7 +120,6 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.85,
     transform: [{ scale: 0.98 }],
-    backgroundColor: "#0063D1",
   },
 
   disabled: {

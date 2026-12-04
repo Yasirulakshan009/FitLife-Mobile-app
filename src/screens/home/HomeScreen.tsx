@@ -7,10 +7,12 @@ import {
   ScrollView,
   StatusBar,
   Pressable,
-  ImageBackground,
+  Image,
+  ImageSourcePropType,
 } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Circle } from "react-native-svg";
 
 import {
   ChartNoAxesColumnIncreasing,
@@ -25,6 +27,7 @@ import {
 import { Colors } from "../../theme/colors";
 import { Spacing, Radius } from "../../theme/spacing";
 import { Typography } from "../../theme/typography";
+
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../../services/firebase/firebaseConfig";
 
@@ -35,44 +38,62 @@ interface NutritionGoals {
   fat: number;
 }
 
-const quickActions = [
+interface QuickAction {
+  title: string;
+  subtitle: string;
+  color: string;
+  secondColor: string;
+  glow: string;
+  Icon: React.ComponentType<any>;
+  image: ImageSourcePropType;
+}
+
+const quickActions: QuickAction[] = [
   {
     title: "Food Scanner",
     subtitle: "Scan your meals",
-    color: "#762BDB",
-    secondColor: "#B36BFA",
-    border: "#D6B4FF",
-    glow: "#A75CFF",
+    color: "#FF8FB1",
+    secondColor: "#FF4F85",
+    glow: "#FF5C8D",
     Icon: ScanLine,
+    image: require("../../assets/images/actions/food-scanner.png"),
   },
   {
     title: "AI Meal Ideas",
     subtitle: "Discover healthy meals",
-    color: "#1557D6",
-    secondColor: "#4E9CFF",
-    border: "#9CC6FF",
+    color: "#4A55D6",
+    secondColor: "#7B97F2",
     glow: "#4A91FF",
     Icon: Sparkles,
+    image: require("../../assets/images/actions/ai-meal-ideas.png"),
   },
   {
     title: "Food Diary",
     subtitle: "Manage your meals",
-    color: "#D91470",
-    secondColor: "#F45CA4",
-    border: "#FFADD0",
-    glow: "#FF4FA5",
+    color: "#FF7E8B",
+    secondColor: "#FFAE8A",
+    glow: "#FF8A8A",
     Icon: Utensils,
+    image: require("../../assets/images/actions/food-diary.png"),
   },
   {
     title: "3D Body Avatar",
     subtitle: "Explore your body",
-    color: "#007F9C",
-    secondColor: "#25BCD0",
-    border: "#8DE4ED",
-    glow: "#32C8E5",
+    color: "#6A62D6",
+    secondColor: "#3D3A9E",
+    glow: "#5B54C8",
     Icon: PersonStanding,
+    image: require("../../assets/images/actions/body-avatar.png"),
   },
 ];
+
+const CARD_RADIUS = 22;
+const CARD_BIG_RADIUS = 64;
+
+const RING_SIZE = 120;
+const RING_STROKE = 10;
+const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
+const CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export default function HomeScreen() {
   const user = auth.currentUser;
@@ -84,13 +105,13 @@ export default function HomeScreen() {
   const [loadingGoals, setLoadingGoals] = useState(true);
   const [goalsError, setGoalsError] = useState(false);
 
-  // Temporary intake values.
-  // These will be connected to Food Diary later.
+  // Temporary consumed values
   const [consumedCalories] = useState(0);
   const [consumedProtein] = useState(0);
   const [consumedCarbs] = useState(0);
   const [consumedFat] = useState(0);
 
+  // Load nutrition goals from Firebase
   useEffect(() => {
     if (!user) {
       setLoadingGoals(false);
@@ -133,6 +154,7 @@ export default function HomeScreen() {
     return unsubscribe;
   }, [user?.uid]);
 
+  // Calorie progress
   const calorieProgress =
     nutritionGoals && nutritionGoals.dailyCalories > 0
       ? Math.min(
@@ -141,6 +163,7 @@ export default function HomeScreen() {
         )
       : 0;
 
+  // Remaining calories
   const remainingCalories = nutritionGoals
     ? Math.max(
         nutritionGoals.dailyCalories - consumedCalories,
@@ -148,37 +171,88 @@ export default function HomeScreen() {
       )
     : 0;
 
+  // Greeting
   const getGreeting = () => {
     const hour = new Date().getHours();
 
     if (hour < 12) return "Good Morning";
     if (hour < 16) return "Good Afternoon";
     if (hour < 19) return "Good Evening";
+
     return "Good Night";
+  };
+
+  // Macro progress calculation
+  const getMacroProgress = (
+    consumed: number,
+    goal?: number
+  ) => {
+    if (!goal || goal <= 0) return 0;
+
+    return Math.min((consumed / goal) * 100, 100);
+  };
+
+  // Macro progress bar
+  const renderMacro = (
+    title: string,
+    consumed: number,
+    goal: number | undefined,
+    color: string,
+    trackColor: string
+  ) => {
+    const progress = getMacroProgress(consumed, goal);
+
+    return (
+      <View style={styles.macroItem}>
+        <Text style={styles.macroTitle}>{title}</Text>
+
+        <View
+          style={[
+            styles.macroTrack,
+            { backgroundColor: trackColor },
+          ]}
+        >
+          <View
+            style={[
+              styles.macroFill,
+              {
+                width: `${progress}%`,
+                backgroundColor: color,
+              },
+            ]}
+          />
+        </View>
+
+        {/* Consumed value / Goal value */}
+        <View style={styles.macroValueRow}>
+          <Text style={styles.macroConsumed}>
+            {goal !== undefined ? `${consumed}g` : "--"}
+          </Text>
+
+          {goal !== undefined && (
+            <>
+              <Text style={styles.macroSlash}>/</Text>
+
+              <Text style={styles.macroGoal}>
+                {goal}g
+              </Text>
+            </>
+          )}
+        </View>
+      </View>
+    );
   };
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
 
-      <LinearGradient
-        colors={[
-          "#A9CCFF",
-          "#C5DCFF",
-          "#E1ECFF",
-          "#F1F5FF",
-          "#C5DCFF",
-        ]}
-        locations={[0, 0.12, 0.28, 0.60, 1]}
-        style={styles.backgroundGradient}
-        pointerEvents="none"
-      />
-
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Header */}
+        {/* HEADER */}
+
         <View style={styles.header}>
           <View>
             <Text style={styles.greeting}>
@@ -202,130 +276,164 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        {/* Daily Nutrition Card */}
-        <ImageBackground
-          source={require("../../assets/images/daily-nutrition-girl.png")}
-          style={styles.nutritionImageCard}
-          imageStyle={styles.nutritionImage}
-          resizeMode="cover"
-        >
-          <View
-            pointerEvents="none"
-            style={styles.nutritionDarkOverlay}
-          />
+        {/* DAILY NUTRITION CARD */}
 
-          <View style={styles.nutritionOverlay}>
-            {/* Card Header */}
-            <View style={styles.cardHeader}>
-              <Text style={styles.nutritionWhiteTitle}>
-                Daily Nutrition
-              </Text>
-
-              <View style={styles.nutritionTodayBadge}>
-                <Text style={styles.nutritionTodayLabel}>
-                  TODAY
-                </Text>
-              </View>
-            </View>
-
-            {/* Daily Calories */}
-            <Text style={styles.nutritionWhiteSubtitle}>
-              Daily Calories
+        <View style={styles.nutritionCard}>
+          <View style={styles.nutritionHeader}>
+            <Text style={styles.nutritionTitle}>
+              Daily Nutrition
             </Text>
+          </View>
 
-            {/* Daily Calories Value */}
-            <Text style={styles.nutritionWhiteValue}>
-            {loadingGoals
-                ? "Loading..."
-                : goalsError
-                ? "Unable to load"
-                : nutritionGoals
-                ? (
-                    <>
-                    <Text style={styles.consumedBlue}>
-                        {consumedCalories.toLocaleString()}
+          <View style={styles.nutritionMain}>
+            {/* EATEN AND DAILY GOAL */}
+
+            <View style={styles.calorieInfo}>
+
+              {/* EATEN CALORIES */}
+
+              <View style={styles.calorieRow}>
+                <View style={styles.eatenIndicator} />
+
+                <View style={styles.calorieTextContainer}>
+                  <Text style={styles.calorieLabel}>
+                    Eaten
+                  </Text>
+
+                  <View style={styles.calorieValueRow}>
+                    <Text style={styles.calorieEmoji}>
+                      🥣
                     </Text>
-                    {" / "}
-                    {nutritionGoals.dailyCalories.toLocaleString()} kcal
-                    </>
-                )
-                : "Not set yet"}
-            </Text>
 
-            {/* Calories Information */}
-            <View style={styles.calorieInfoRow}>
-            <Text style={styles.calorieInfoText}>
-                Calories consumed
-            </Text>
+                    <Text style={styles.calorieValue}>
+                      {loadingGoals
+                        ? "..."
+                        : goalsError
+                        ? "--"
+                        : consumedCalories.toLocaleString()}
+                    </Text>
 
-            <Text style={styles.calorieRemainingText}>
-                {loadingGoals || goalsError || !nutritionGoals
-                ? "--"
-                : `${remainingCalories.toLocaleString()} left`}
-            </Text>
-            </View>
-
-            {/* Calorie Progress Bar */}
-            <View style={styles.nutritionProgressBackground}>
-            <View
-                style={[
-                styles.nutritionProgressFill,
-                { width: `${calorieProgress}%` },
-                ]}
-            />
-            </View>
-
-            {/* Macronutrients */}
-            <View style={styles.macroContainer}>
-              <View>
-                <Text style={styles.nutritionMacroValue}>
-                  <Text style={styles.consumedBlue}>
-                    {consumedProtein}
-                  </Text>
-                  {nutritionGoals
-                    ? ` / ${nutritionGoals.protein}g`
-                    : " / --"}
-                </Text>
-
-                <Text style={styles.nutritionMacroLabel}>
-                  Protein
-                </Text>
+                    <Text style={styles.calorieUnit}>
+                      kcal
+                    </Text>
+                  </View>
+                </View>
               </View>
 
-              <View>
-                <Text style={styles.nutritionMacroValue}>
-                  <Text style={styles.consumedBlue}>
-                    {consumedCarbs}
-                  </Text>
-                  {nutritionGoals
-                    ? ` / ${nutritionGoals.carbs}g`
-                    : " / --"}
-                </Text>
+              {/* DAILY CALORIE GOAL */}
 
-                <Text style={styles.nutritionMacroLabel}>
-                  Carbs
-                </Text>
+              <View style={styles.calorieRow}>
+                <View style={styles.goalIndicator} />
+
+                <View style={styles.calorieTextContainer}>
+                  <Text style={styles.calorieLabel}>
+                    Daily Goal
+                  </Text>
+
+                  <View style={styles.calorieValueRow}>
+                    <Text style={styles.calorieEmoji}>
+                      🎯
+                    </Text>
+
+                    <Text style={styles.goalValue}>
+                      {loadingGoals
+                        ? "..."
+                        : goalsError || !nutritionGoals
+                        ? "--"
+                        : nutritionGoals.dailyCalories.toLocaleString()}
+                    </Text>
+
+                    <Text style={styles.calorieUnit}>
+                      kcal
+                    </Text>
+                  </View>
+                </View>
               </View>
+            </View>
 
-              <View>
-                <Text style={styles.nutritionMacroValue}>
-                  <Text style={styles.consumedBlue}>
-                    {consumedFat}
-                  </Text>
-                  {nutritionGoals
-                    ? ` / ${nutritionGoals.fat}g`
-                    : " / --"}
+            {/* CIRCULAR CALORIE PROGRESS */}
+
+            <View style={styles.ringContainer}>
+              <Svg
+                width={RING_SIZE}
+                height={RING_SIZE}
+              >
+                <Circle
+                  cx={RING_SIZE / 2}
+                  cy={RING_SIZE / 2}
+                  r={RING_RADIUS}
+                  stroke="#E5EAF8"
+                  strokeWidth={RING_STROKE}
+                  fill="none"
+                />
+
+                <Circle
+                  cx={RING_SIZE / 2}
+                  cy={RING_SIZE / 2}
+                  r={RING_RADIUS}
+                  stroke="#5145D9"
+                  strokeWidth={RING_STROKE}
+                  strokeLinecap="round"
+                  fill="none"
+                  strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
+                  strokeDashoffset={
+                    CIRCUMFERENCE -
+                    (CIRCUMFERENCE * calorieProgress) / 100
+                  }
+                  rotation="-90"
+                  origin={`${RING_SIZE / 2}, ${RING_SIZE / 2}`}
+                />
+              </Svg>
+
+              <View style={styles.ringCenter}>
+                <Text style={styles.ringNumber}>
+                  {loadingGoals || goalsError || !nutritionGoals
+                    ? "--"
+                    : remainingCalories.toLocaleString()}
                 </Text>
 
-                <Text style={styles.nutritionMacroLabel}>
-                  Fat
+                <Text style={styles.ringLabel}>
+                  kcal left
                 </Text>
               </View>
             </View>
           </View>
-        </ImageBackground>
 
-        {/* Quick Actions */}
+          {/* DIVIDER */}
+
+          <View style={styles.nutritionDivider} />
+
+          {/* MACRONUTRIENTS */}
+
+          <View style={styles.macroContainer}>
+            {renderMacro(
+              "Carbs",
+              consumedCarbs,
+              nutritionGoals?.carbs,
+              "#5367D9",
+              "#E5E9FF"
+            )}
+
+            {renderMacro(
+              "Protein",
+              consumedProtein,
+              nutritionGoals?.protein,
+              "#F18AAE",
+              "#FBE4ED"
+            )}
+
+            {renderMacro(
+              "Fat",
+              consumedFat,
+              nutritionGoals?.fat,
+              "#E8C75D",
+              "#F9F0CE"
+            )}
+          </View>
+        </View>
+
+        {/* QUICK ACTIONS */}
+
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
             Quick Actions
@@ -349,75 +457,68 @@ export default function HomeScreen() {
                 ]}
                 onPress={() => {}}
               >
-                <LinearGradient
-                  colors={[item.color, item.secondColor]}
-                  locations={[0, 1]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
+                <View
                   style={[
-                    styles.actionGlass,
+                    styles.actionShadow,
                     {
-                      borderColor: item.border,
                       shadowColor: item.glow,
+                      backgroundColor: item.color,
                     },
                   ]}
                 >
                   <LinearGradient
-                    pointerEvents="none"
-                    colors={[
-                      "rgba(255,255,255,0.42)",
-                      "rgba(255,255,255,0.13)",
-                      "rgba(255,255,255,0)",
-                    ]}
-                    locations={[0, 0.45, 1]}
-                    start={{ x: 0.5, y: 0 }}
-                    end={{ x: 0.5, y: 1 }}
-                    style={styles.topShine}
-                  />
-
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={[
-                      "rgba(255,255,255,0)",
-                      "rgba(255,255,255,0.25)",
-                      "rgba(255,255,255,0)",
-                    ]}
-                    locations={[0, 0.5, 1]}
+                    colors={[item.color, item.secondColor]}
                     start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.diagonalShine}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.actionGlass}
+                  >
+                    <View
+                      pointerEvents="none"
+                      style={styles.highlightCircle}
+                    />
+
+                    <View>
+                      <Text style={styles.actionTitle}>
+                        {item.title}
+                      </Text>
+
+                      <Text style={styles.actionSubtitle}>
+                        {item.subtitle}
+                      </Text>
+                    </View>
+
+                    <View style={styles.actionArrowButton}>
+                      <ArrowUpRight
+                        size={18}
+                        color={item.color}
+                        strokeWidth={2.6}
+                      />
+                    </View>
+                  </LinearGradient>
+                </View>
+
+                {item.image ? (
+                  <Image
+                    source={item.image}
+                    style={styles.actionImage}
+                    resizeMode="contain"
                   />
-
-                  <View style={styles.actionArrowContainer}>
-                    <ArrowUpRight
-                      size={20}
-                      color="#FFFFFF"
-                      strokeWidth={2.5}
-                    />
-                  </View>
-
-                  <View style={styles.iconContainer}>
+                ) : (
+                  <View style={styles.iconBadge}>
                     <Icon
-                      size={24}
+                      size={26}
                       color={item.color}
-                      strokeWidth={2.5}
+                      strokeWidth={2.4}
                     />
                   </View>
-
-                  <Text style={styles.actionTitle}>
-                    {item.title}
-                  </Text>
-
-                  <Text style={styles.actionSubtitle}>
-                    {item.subtitle}
-                  </Text>
-                </LinearGradient>
+                )}
               </Pressable>
             );
           })}
         </View>
 
-        {/* Body Progress */}
+        {/* BODY PROGRESS */}
+
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
             Body Progress
@@ -431,20 +532,26 @@ export default function HomeScreen() {
           ]}
           onPress={() => {}}
         >
-          <LinearGradient
-            colors={["#FFFFFF", "#EAF4FF", "#DCEEFF"]}
-            locations={[0, 0.5, 1]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.progressCard}
-          >
+          <View style={styles.progressCard}>
             <View style={styles.bodyProgressContent}>
-              <View style={styles.bodyIconContainer}>
-                <ChartNoAxesColumnIncreasing
-                  size={24}
-                  color={Colors.light.primary}
-                  strokeWidth={2.3}
-                />
+              <View style={styles.bodyIconOuter}>
+                <View style={styles.bodyIconRing}>
+                  <LinearGradient
+                    colors={["#4A55D6", "#7B97F2"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.bodyIconInner}
+                  >
+                    <ChartNoAxesColumnIncreasing
+                      size={24}
+                      color="#FFFFFF"
+                      strokeWidth={2.5}
+                    />
+                  </LinearGradient>
+                </View>
+
+                <View style={styles.bodyIconDot} />
+                <View style={styles.bodyIconDotSmall} />
               </View>
 
               <View style={styles.bodyTextContainer}>
@@ -463,7 +570,7 @@ export default function HomeScreen() {
                 strokeWidth={2.3}
               />
             </View>
-          </LinearGradient>
+          </View>
         </Pressable>
 
         <View style={styles.bottomSpace} />
@@ -478,21 +585,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.background,
   },
 
-  backgroundGradient: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-
   scrollContent: {
     paddingHorizontal: Spacing.xl,
     paddingTop: 55,
-    paddingBottom: 100,
+    paddingBottom: 120,
   },
 
-  // Header
+  /* HEADER */
+
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -503,21 +603,22 @@ const styles = StyleSheet.create({
 
   greeting: {
     color: Colors.light.textSecondary,
+    ...Typography.body,
     fontSize: Typography.body.fontSize - 1,
-    fontWeight: "600",
+    fontFamily: "Outfit_600SemiBold",
   },
 
   userName: {
     color: Colors.light.text,
     fontSize: 29,
-    fontWeight: "800",
+    fontFamily: "Outfit_800ExtraBold",
     marginTop: Spacing.xs,
   },
 
   headerSubtitle: {
     color: Colors.light.textSecondary,
     fontSize: Typography.caption.fontSize + 1,
-    fontWeight: "500",
+    fontFamily: "Outfit_500Medium",
     marginTop: Spacing.xs,
   },
 
@@ -533,143 +634,208 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
 
-  // Daily Nutrition Card
-  nutritionImageCard: {
-    width: "100%",
-    height: 230,
+  /* NUTRITION CARD */
+
+  nutritionCard: {
+    backgroundColor: "#FFFFFF",
     borderRadius: 25,
-    overflow: "hidden",
-    marginBottom: Spacing.xl,
-    borderWidth: 1.5,
-    borderColor: Colors.light.glassBorder,
-    shadowColor: "#8749DB",
+    borderTopRightRadius: 80,
+    padding: 20,
+    marginBottom: Spacing.xxl,
+    borderWidth: 1,
+    borderColor: "#F0F1F8",
+    shadowColor: "#6572B8",
     shadowOffset: {
       width: 0,
-      height: 6,
+      height: 7,
     },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 6,
+    shadowOpacity: 0.09,
+    shadowRadius: 16,
+    elevation: 5,
   },
 
-  nutritionImage: {
-    borderRadius: 25,
-  },
-
-  nutritionDarkOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.38)",
-    zIndex: 1,
-  },
-
-  nutritionOverlay: {
-    flex: 1,
-    padding: 15,
-    justifyContent: "center",
-    position: "relative",
-    zIndex: 2,
-  },
-
-  cardHeader: {
+  nutritionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
 
-  nutritionWhiteTitle: {
-    color: "#FFFFFF",
+  nutritionTitle: {
+    color: "#20243A",
     fontSize: 17,
-    fontWeight: "800",
-    textShadowColor: "rgba(0,0,0,0.65)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
+    fontFamily: "Outfit_700Bold",
+    marginBottom: 20,
   },
 
-  nutritionTodayBadge: {
-    backgroundColor: "rgba(255,255,255,0.20)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.55)",
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs + 1,
+  nutritionMain: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
 
-  nutritionTodayLabel: {
-    color: "#FFFFFF",
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1,
+  /* CALORIE INFORMATION */
+
+  calorieInfo: {
+    flex: 1,
+    justifyContent: "center",
+    gap: 18,
   },
 
-  nutritionWhiteSubtitle: {
-    color: "#FFFFFF",
-    fontSize: Typography.caption.fontSize,
-    fontWeight: "600",
-    marginTop: Spacing.sm,
-    textShadowColor: "rgba(0,0,0,0.7)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+  calorieRow: {
+    flexDirection: "row",
+    alignItems: "center",
   },
 
-  nutritionWhiteValue: {
-    color: "#FFFFFF",
-    fontSize: 25,
-    fontWeight: "900",
-    marginTop: Spacing.xs,
-    textShadowColor: "rgba(0,0,0,0.7)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
+  eatenIndicator: {
+    width: 6,
+    height: 50,
+    borderRadius: 5,
+    backgroundColor: "#4A55D6",
+    marginRight: 12,
   },
 
-  consumedBlue: {
-    color: "#60A5FA",
-    fontWeight: "900",
+  goalIndicator: {
+    width: 6,
+    height: 50,
+    borderRadius: 5,
+    backgroundColor: "#FF5C8D",
+    marginRight: 12,
   },
 
-  nutritionProgressBackground: {
-    height: 6,
-    backgroundColor: "rgba(255, 255, 255, 0.41)",
-    borderRadius: Radius.full,
-    marginTop: Spacing.sm,
-    overflow: "hidden",
+  calorieTextContainer: {
+    justifyContent: "center",
   },
 
-  nutritionProgressFill: {
-    height: 6,
-    backgroundColor: "#60A5FA",
-    borderRadius: Radius.full,
+  calorieLabel: {
+    color: "#656B85",
+    fontSize: 14,
+    fontFamily: "Outfit_600SemiBold",
+    marginBottom: 3,
   },
 
-  nutritionMacroValue: {
-    color: "#FFFFFF",
-    fontSize: Typography.title.fontSize - 1,
-    fontWeight: "800",
-    textShadowColor: "rgba(0,0,0,0.7)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+  calorieValueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
   },
 
-  nutritionMacroLabel: {
-    color: "#FFFFFF",
-    fontSize: Typography.caption.fontSize,
-    fontWeight: "600",
-    marginTop: Spacing.xs,
-    textShadowColor: "rgba(0,0,0,0.7)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+  calorieEmoji: {
+    fontSize: 16,
+  },
+
+  calorieValue: {
+    color: "#252B50",
+    fontSize: 23,
+    fontFamily: "Outfit_800ExtraBold",
+  },
+
+  goalValue: {
+    color: "#FF5C8D",
+    fontSize: 23,
+    fontFamily: "Outfit_800ExtraBold",
+  },
+
+  calorieUnit: {
+    color: "#656B85",
+    fontSize: 13,
+    fontFamily: "Outfit_500Medium",
+  },
+
+  /* CIRCULAR PROGRESS */
+
+  ringContainer: {
+    width: RING_SIZE,
+    height: RING_SIZE,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+    marginTop: -10,
+  },
+
+  ringCenter: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  ringNumber: {
+    color: "#3545B5",
+    fontSize: 28,
+    fontFamily: "Outfit_700Bold",
+  },
+
+  ringLabel: {
+    color: "#656B85",
+    fontSize: 13,
+    fontFamily: "Outfit_500Medium",
+    marginTop: -1,
+  },
+
+  /* MACROS */
+
+  nutritionDivider: {
+    height: 1,
+    backgroundColor: "#ECEEF4",
+    marginTop: 22,
+    marginBottom: 17,
   },
 
   macroContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: Spacing.md,
+    gap: 12,
   },
 
-  // Section Headers
+  macroItem: {
+    flex: 1,
+  },
+
+  macroTitle: {
+    color: "#000000",
+    fontSize: 15,
+    fontFamily: "Outfit_600SemiBold",
+    marginBottom: 8,
+  },
+
+  macroTrack: {
+    height: 9,
+    width: "100%",
+    borderRadius: 20,
+    overflow: "hidden",
+  },
+
+  macroFill: {
+    height: "100%",
+    borderRadius: 20,
+  },
+
+  macroValueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 7,
+    gap: 3,
+  },
+
+  macroConsumed: {
+    color: "#252B50",
+    fontSize: 13,
+    fontFamily: "Outfit_800ExtraBold",
+  },
+
+  macroSlash: {
+    color: "#9295A3",
+    fontSize: 14,
+    fontFamily: "Outfit_500Medium",
+  },
+
+  macroGoal: {
+    color: "#73788A",
+    fontSize: 15,
+    fontFamily: "Outfit_500Medium",
+  },
+
+  /* SECTION HEADERS */
+
   sectionHeader: {
     marginBottom: Spacing.md,
   },
@@ -677,22 +843,24 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: Colors.light.text,
     fontSize: Typography.title.fontSize,
-    fontWeight: "800",
+    fontFamily: "Outfit_800ExtraBold",
   },
 
   sectionSubtitle: {
     color: Colors.light.textSecondary,
     fontSize: Typography.caption.fontSize + 1,
-    fontWeight: "600",
+    fontFamily: "Outfit_600SemiBold",
     marginTop: Spacing.xs,
   },
 
-  // Quick Actions
+  /* QUICK ACTIONS */
+
   actionGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: Spacing.md,
+    rowGap: 40,
+    marginTop: 22,
     marginBottom: Spacing.xxl + 3,
   },
 
@@ -700,77 +868,103 @@ const styles = StyleSheet.create({
     width: "48%",
   },
 
+  actionShadow: {
+    borderTopLeftRadius: CARD_RADIUS,
+    borderTopRightRadius: CARD_BIG_RADIUS,
+    borderBottomLeftRadius: CARD_RADIUS,
+    borderBottomRightRadius: CARD_RADIUS,
+    shadowOffset: {
+      width: 0,
+      height: 10,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
+    elevation: 8,
+  },
+
   actionGlass: {
-    minHeight: 130,
-    padding: Spacing.md + 1,
-    borderRadius: Radius.medium + 5,
-    borderWidth: 1.5,
+    minHeight: 180,
+    paddingHorizontal: 16,
+    paddingTop: 36,
+    paddingBottom: 14,
+    justifyContent: "space-between",
     overflow: "hidden",
+    borderTopLeftRadius: CARD_RADIUS-10,
+    borderTopRightRadius: CARD_BIG_RADIUS,
+    borderBottomLeftRadius: CARD_RADIUS-10,
+    borderBottomRightRadius: CARD_RADIUS-10,
+  },
+
+  highlightCircle: {
+    position: "absolute",
+    top: -70,
+    left: -26,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: "rgba(255,255,255,0.18)",
+  },
+
+  iconBadge: {
+    position: "absolute",
+    top: -20,
+    left: 14,
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000000",
     shadowOffset: {
       width: 0,
       height: 6,
     },
-    shadowOpacity: 0.27,
-    shadowRadius: 12,
-    elevation: 7,
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    elevation: 6,
   },
 
-  actionArrowContainer: {
+  actionImage: {
     position: "absolute",
-    top: Spacing.md + 1,
-    right: Spacing.md + 1,
-    zIndex: 5,
-  },
-
-  iconContainer: {
-    width: 43,
-    height: 43,
-    borderRadius: Radius.medium - 4,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.95)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.sm,
-    shadowColor: "#000000",
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 3,
+    top: -35,
+    left: 5,
+    width: 100,
+    height: 100,
+    zIndex: 2,
   },
 
   actionTitle: {
-    fontSize: Typography.body.fontSize - 1,
-    fontWeight: "800",
+    fontSize: Typography.body.fontSize + 5,
+    fontFamily: "Outfit_800ExtraBold",
+    marginTop: Spacing.xxxl,
     color: "#FFFFFF",
   },
 
   actionSubtitle: {
-    fontSize: Typography.caption.fontSize - 2,
-    fontWeight: "500",
-    color: "#FFFFFF",
+    fontSize: Typography.caption.fontSize + 1,
+    fontFamily: "Outfit_600SemiBold",
+    color: "rgba(255,255,255,0.85)",
     marginTop: Spacing.xs,
+    lineHeight: 17,
   },
 
-  topShine: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 65,
-  },
-
-  diagonalShine: {
-    position: "absolute",
-    top: -65,
-    left: 35,
-    width: 65,
-    height: 230,
-    transform: [{ rotate: "25deg" }],
-    opacity: 0.8,
+  actionArrowButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: Spacing.sm,
+    shadowColor: "#000000",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    elevation: 4,
   },
 
   pressed: {
@@ -778,7 +972,8 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.97 }],
   },
 
-  // Body Progress
+  /* BODY PROGRESS */
+
   progressPressable: {
     borderRadius: Radius.medium,
   },
@@ -788,17 +983,15 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.medium,
-    borderWidth: 1.2,
-    borderColor: Colors.light.border,
-    overflow: "hidden",
-    shadowColor: Colors.light.primary,
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#4A55D6",
     shadowOffset: {
       width: 0,
-      height: 4,
+      height: 6,
     },
-    shadowOpacity: 0.16,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    elevation: 5,
   },
 
   bodyProgressContent: {
@@ -806,57 +999,80 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  bodyIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.medium - 4,
-    backgroundColor: Colors.light.primaryLight,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+  bodyIconOuter: {
+    width: 66,
+    height: 66,
     alignItems: "center",
     justifyContent: "center",
   },
 
+  bodyIconRing: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: "#EEF1FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  bodyIconInner: {
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    transform: [{ rotate: "-8deg" }],
+    shadowColor: "#4A55D6",
+    shadowOffset: {
+      width: 0,
+      height: 6,
+    },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+
+  bodyIconDot: {
+    position: "absolute",
+    top: 2,
+    right: 4,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: "#7B97F2",
+  },
+
+  bodyIconDotSmall: {
+    position: "absolute",
+    bottom: 4,
+    left: 2,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: "#B7C4FA",
+  },
+
   bodyTextContainer: {
     flex: 1,
-    marginLeft: Spacing.md,
+    marginLeft: Spacing.sm,
     marginRight: Spacing.sm,
   },
 
   bodyTitle: {
     color: Colors.light.text,
     fontSize: Typography.body.fontSize,
-    fontWeight: "800",
+    fontFamily: "Outfit_800ExtraBold",
   },
 
   bodySubtitle: {
     color: Colors.light.textSecondary,
     fontSize: Typography.caption.fontSize - 1,
-    fontWeight: "500",
+    fontFamily: "Outfit_500Medium",
     lineHeight: 16,
     marginTop: Spacing.xs,
   },
 
   bottomSpace: {
     height: 25,
-  },
-
-  calorieInfoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: Spacing.sm,
-  },
-  
-  calorieInfoText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  
-  calorieRemainingText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "700",
   },
 });

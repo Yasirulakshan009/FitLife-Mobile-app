@@ -32,18 +32,17 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  
-const handleRegister = async () => {
+  const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password || !confirmPassword) {
       Alert.alert("Missing Details", "Please fill in all fields.");
       return;
     }
-  
+
     if (password !== confirmPassword) {
       Alert.alert("Password Error", "Passwords do not match.");
       return;
     }
-  
+
     if (password.length < 6) {
       Alert.alert(
         "Weak Password",
@@ -51,23 +50,23 @@ const handleRegister = async () => {
       );
       return;
     }
-  
+
     try {
       setLoading(true);
-  
+
       const userCredential = await createUserWithEmailAndPassword(
         auth,
         email.trim(),
         password
       );
-  
+
       await updateProfile(userCredential.user, {
         displayName: name.trim(),
       });
-  
+
     } catch (error: any) {
       let message = "Something went wrong. Please try again.";
-  
+
       if (error.code === "auth/email-already-in-use") {
         message = "This email address is already registered.";
       } else if (error.code === "auth/invalid-email") {
@@ -77,14 +76,14 @@ const handleRegister = async () => {
       } else if (error.code === "auth/network-request-failed") {
         message = "Please check your internet connection.";
       }
-  
+
       Alert.alert("Registration Failed", message);
-  
+
     } finally {
       setLoading(false);
     }
   };
-  
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -162,7 +161,7 @@ const handleRegister = async () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F1F5FF",
+    backgroundColor: "#E6E8F2",
   },
 
   content: {
@@ -175,19 +174,19 @@ const styles = StyleSheet.create({
   logo: {
     fontSize: 36,
     fontWeight: "800",
-    color: "#17365D",
+    color: "#4A55D6",
     textAlign: "center",
     marginBottom: 35,
   },
 
   blue: {
-    color: "#007AFF",
+    color: "#5F7CEA",
     fontWeight: "700",
   },
 
   title: {
     ...Typography.heading,
-    color: "#17365D",
+    color: "#000000",
     textAlign: "center",
   },
 
