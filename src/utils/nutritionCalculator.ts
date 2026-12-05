@@ -34,6 +34,9 @@ export interface NutritionGoals {
   proteinFactor: number;
   carbs: number;
   fat: number;
+  dailyWater: number;
+  baseWater: number;
+  extraWater: number;
 }
 
 const activityFactors: Record<ActivityLevel, number> = {
@@ -60,6 +63,7 @@ export function calculateNutritionGoals({
   activity,
   goal,
 }: NutritionInput): NutritionGoals {
+
   // 1. Calculate BMR using Mifflin-St Jeor equation
   let genderAdjustment = 0;
 
@@ -124,6 +128,15 @@ export function calculateNutritionGoals({
     Math.round(remainingCalories / 4)
   );
 
+  // 7. Calculate estimated base daily water goal
+  const baseWater = Math.round(weight * 35);
+
+  // Activity and supplement extras will be handled
+  // separately in the Nutrition screen
+  const extraWater = 0;
+
+  const dailyWater = baseWater;
+
   return {
     bmr: Math.round(bmr),
     tdee: Math.round(tdee),
@@ -134,5 +147,8 @@ export function calculateNutritionGoals({
     proteinFactor,
     carbs,
     fat,
+    dailyWater,
+    baseWater,
+    extraWater,
   };
 }

@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -12,32 +12,48 @@ import {
 } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import {
-  ChartNoAxesColumnIncreasing,
   UserRound,
   ArrowUpRight,
   ScanLine,
   Sparkles,
   Utensils,
   PersonStanding,
+  Plus,
+  Minus,
+  Clock,
+  Bell,
+  Droplets,
 } from "lucide-react-native";
 
 import { Colors } from "../../theme/colors";
 import { Spacing, Radius } from "../../theme/spacing";
 import { Typography } from "../../theme/typography";
-
 import GlassCard from "../../components/cards/GlassCard";
 
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../../services/firebase/firebaseConfig";
+
+const eatenImage = require("../../assets/images/nutrition/eaten.png");
+const goalImage = require("../../assets/images/nutrition/daily-goal.png");
+const bodyAvatarImage = require("../../assets/images/body-avatar-3d.png");
 
 interface NutritionGoals {
   dailyCalories: number;
   protein: number;
   carbs: number;
   fat: number;
+  dailyWater?: number;
+}
+
+interface PersonalDetails {
+  age: number;
+  height: number;
+  currentWeight: number;
+  gender: "Male" | "Female" | "Other";
+  activityLevel: string;
 }
 
 interface QuickAction {
@@ -89,16 +105,154 @@ const quickActions: QuickAction[] = [
   },
 ];
 
-const eatenImage = require("../../assets/images/nutrition/eaten.png");
-const goalImage = require("../../assets/images/nutrition/daily-goal.png");
-
-const CARD_RADIUS = 22;
+const CARD_RADIUS = 15;
 const CARD_BIG_RADIUS = 64;
 
-const RING_SIZE = 140;
+const RING_SIZE = 120;
 const RING_STROKE = 8;
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+const WAVE_HEIGHT = 12;
+const WATER_TOP_COLOR = "#6F86EE";
+
+function calculateBMI(weight: number, height: number) {
+  if (weight <= 0 || height <= 0) return null;
+
+  const heightInMeters = height / 100;
+
+  return Number(
+    (weight / (heightInMeters * heightInMeters)).toFixed(1)
+  );
+}
+
+function getBMICategory(bmi: number) {
+  if (bmi < 18.5) {
+    return { label: "Underweight", color: "#E49A43" };
+  }
+
+  if (bmi < 25) {
+    return { label: "Normal", color: "#35A77A" };
+  }
+
+  if (bmi < 30) {
+    return { label: "Overweight", color: "#E49A43" };
+  }
+
+  return { label: "Obese", color: "#E05C68" };
+}
+
+function calculateBodyFat(
+  bmi: number,
+  age: number,
+  gender: string
+): number | null {
+  if (age < 18 || age > 100) return null;
+
+  if (gender !== "Male" && gender !== "Female") {
+    return null;
+  }
+
+  const sex = gender === "Male" ? 1 : 0;
+
+  const bodyFat = 1.2 * bmi + 0.23 * age - 10.8 * sex - 5.4;
+
+  if (bodyFat < 0 || bodyFat > 75) return null;
+
+  return Number(bodyFat.toFixed(1));
+}
+
+function calculateDailyWater(weight: number, activityLevel: string) {
+  if (weight <= 0) return 0;
+
+  const baseWater = weight * 35;
+
+  const activityExtra: Record<string, number> = {
+    Sedentary: 0,
+    "Lightly Active": 0,
+    "Moderately Active": 500,
+    "Very Active": 1000,
+    "Extremely Active": 1000,
+  };
+
+  return Math.round(baseWater + (activityExtra[activityLevel] || 0));
+}
+
+function formatTime(date: Date) {
+  return date.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function WaterBottle({ progress }: { progress: number }) {
+  const percent = Math.round(progress * 100);
+
+  return (
+    <View style={styles.bottleArea}>
+      <View style={styles.bottle}>
+        {progress > 0 && (
+          <View
+            style={[
+              styles.bottleWater,
+              { height: `${progress * 100}%` },
+            ]}
+          >
+            <LinearGradient
+              colors={[WATER_TOP_COLOR, "#5367D9", "#3F48C4"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={styles.waterFill}
+            />
+
+            <Svg
+              width="100%"
+              height={WAVE_HEIGHT}
+              viewBox="0 0 72 12"
+              preserveAspectRatio="none"
+              style={styles.waveSvg}
+            >
+              <Path
+                d="M0 6 Q9 12 18 6 T36 6 T54 6 T72 6 L72 12 L0 12 Z"
+                fill="#A9B8F8"
+                opacity={0.55}
+              />
+
+              <Path
+                d="M0 6 Q9 0 18 6 T36 6 T54 6 T72 6 L72 12 L0 12 Z"
+                fill={WATER_TOP_COLOR}
+              />
+            </Svg>
+
+            <View style={[styles.bubble, styles.bubbleOne]} />
+            <View style={[styles.bubble, styles.bubbleTwo]} />
+            <View style={[styles.bubble, styles.bubbleThree]} />
+            <View style={[styles.bubble, styles.bubbleFour]} />
+            <View style={[styles.bubble, styles.bubbleFive]} />
+            <View style={[styles.bubble, styles.bubbleSix]} />
+          </View>
+        )}
+
+        <View style={styles.bottleShine} />
+        <View style={styles.bottleShineSmall} />
+
+        <View pointerEvents="none" style={styles.bottlePercentWrap}>
+          <Text
+            style={[
+              styles.bottlePercent,
+              progress > 0.5
+                ? styles.bottlePercentLight
+                : styles.bottlePercentDark,
+            ]}
+          >
+            {percent}
+            <Text style={styles.bottlePercentSign}>%</Text>
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
 
 export default function HomeScreen() {
   const user = auth.currentUser;
@@ -107,16 +261,21 @@ export default function HomeScreen() {
   const [nutritionGoals, setNutritionGoals] =
     useState<NutritionGoals | null>(null);
 
+  const [personalDetails, setPersonalDetails] =
+    useState<PersonalDetails | null>(null);
+
   const [loadingGoals, setLoadingGoals] = useState(true);
   const [goalsError, setGoalsError] = useState(false);
 
-  // Temporary consumed values
+  // Meal tracking will be connected later.
   const [consumedCalories] = useState(0);
   const [consumedProtein] = useState(0);
   const [consumedCarbs] = useState(0);
   const [consumedFat] = useState(0);
 
-  // Load nutrition goals from Firebase
+  const [consumedWater, setConsumedWater] = useState(0);
+  const [lastDrink, setLastDrink] = useState<Date | null>(null);
+
   useEffect(() => {
     if (!user) {
       setLoadingGoals(false);
@@ -130,27 +289,44 @@ export default function HomeScreen() {
       (snapshot) => {
         if (snapshot.exists()) {
           const data = snapshot.data();
+
           const goals = data.nutritionGoals;
+          const details = data.personalDetails;
 
           if (goals) {
             setNutritionGoals({
-              dailyCalories: goals.dailyCalories,
-              protein: goals.protein,
-              carbs: goals.carbs,
-              fat: goals.fat,
+              dailyCalories: Number(goals.dailyCalories) || 0,
+              protein: Number(goals.protein) || 0,
+              carbs: Number(goals.carbs) || 0,
+              fat: Number(goals.fat) || 0,
+              dailyWater: Number(goals.dailyWater) || 0,
             });
           } else {
             setNutritionGoals(null);
           }
+
+          if (details) {
+            setPersonalDetails({
+              age: Number(details.age) || 0,
+              height: Number(details.height) || 0,
+              currentWeight:
+                Number(details.currentWeight ?? details.weight) || 0,
+              gender: details.gender,
+              activityLevel: details.activityLevel || "Sedentary",
+            });
+          } else {
+            setPersonalDetails(null);
+          }
         } else {
           setNutritionGoals(null);
+          setPersonalDetails(null);
         }
 
         setGoalsError(false);
         setLoadingGoals(false);
       },
       (error) => {
-        console.log("Nutrition goals loading error:", error);
+        console.log("Home data loading error:", error);
         setGoalsError(true);
         setLoadingGoals(false);
       }
@@ -159,24 +335,58 @@ export default function HomeScreen() {
     return unsubscribe;
   }, [user?.uid]);
 
-  // Calorie progress
+  const calorieGoal = nutritionGoals?.dailyCalories || 0;
+
   const calorieProgress =
-    nutritionGoals && nutritionGoals.dailyCalories > 0
-      ? Math.min(
-          (consumedCalories / nutritionGoals.dailyCalories) * 100,
-          100
-        )
+    calorieGoal > 0
+      ? Math.min(Math.max(consumedCalories / calorieGoal, 0), 1)
       : 0;
 
-  // Remaining calories
-  const remainingCalories = nutritionGoals
-    ? Math.max(
-        nutritionGoals.dailyCalories - consumedCalories,
-        0
-      )
-    : 0;
+  const remainingCalories = Math.max(calorieGoal - consumedCalories, 0);
 
-  // Greeting
+  const waterGoal = useMemo(() => {
+    if (nutritionGoals?.dailyWater && nutritionGoals.dailyWater > 0) {
+      return nutritionGoals.dailyWater;
+    }
+
+    if (!personalDetails) return 0;
+
+    return calculateDailyWater(
+      personalDetails.currentWeight,
+      personalDetails.activityLevel
+    );
+  }, [nutritionGoals, personalDetails]);
+
+  const waterProgress =
+    waterGoal > 0 ? Math.min(consumedWater / waterGoal, 1) : 0;
+
+  const waterRemaining = Math.max(waterGoal - consumedWater, 0);
+
+  const goalReached = waterGoal > 0 && waterRemaining === 0;
+
+  const bmi = useMemo(() => {
+    if (!personalDetails) return null;
+
+    return calculateBMI(
+      personalDetails.currentWeight,
+      personalDetails.height
+    );
+  }, [personalDetails]);
+
+  const bmiCategory = bmi !== null ? getBMICategory(bmi) : null;
+
+  const bodyFat = useMemo(() => {
+    if (bmi === null || !personalDetails) {
+      return null;
+    }
+
+    return calculateBodyFat(
+      bmi,
+      personalDetails.age,
+      personalDetails.gender
+    );
+  }, [bmi, personalDetails]);
+
   const getGreeting = () => {
     const hour = new Date().getHours();
 
@@ -187,17 +397,6 @@ export default function HomeScreen() {
     return "Good Night";
   };
 
-  // Macro progress calculation
-  const getMacroProgress = (
-    consumed: number,
-    goal?: number
-  ) => {
-    if (!goal || goal <= 0) return 0;
-
-    return Math.min((consumed / goal) * 100, 100);
-  };
-
-  // Macro progress bar
   const renderMacro = (
     title: string,
     consumed: number,
@@ -205,7 +404,7 @@ export default function HomeScreen() {
     color: string,
     trackColor: string
   ) => {
-    const progress = getMacroProgress(consumed, goal);
+    const progress = goal && goal > 0 ? Math.min(consumed / goal, 1) : 0;
 
     return (
       <View style={styles.macroItem}>
@@ -221,7 +420,7 @@ export default function HomeScreen() {
             style={[
               styles.macroFill,
               {
-                width: `${progress}%`,
+                width: `${progress * 100}%`,
                 backgroundColor: color,
               },
             ]}
@@ -229,22 +428,26 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.macroValueRow}>
-          <Text style={styles.macroConsumed}>
-            {goal !== undefined ? `${consumed}g` : "--"}
-          </Text>
+          <Text style={styles.macroConsumed}>{`${consumed}g`}</Text>
 
           {goal !== undefined && (
             <>
               <Text style={styles.macroSlash}>/</Text>
-
-              <Text style={styles.macroGoal}>
-                {goal}g
-              </Text>
+              <Text style={styles.macroGoal}>{goal}g</Text>
             </>
           )}
         </View>
       </View>
     );
+  };
+
+  const addWater = () => {
+    setConsumedWater((previous) => previous + 100);
+    setLastDrink(new Date());
+  };
+
+  const removeWater = () => {
+    setConsumedWater((previous) => Math.max(previous - 100, 0));
   };
 
   return (
@@ -255,54 +458,34 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* HEADER */}
-
+        {/* Header */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.greeting}>
-              {getGreeting()}
-            </Text>
-
-            <Text style={styles.userName}>
-              {userName}
-            </Text>
-
+            <Text style={styles.greeting}>{getGreeting()}</Text>
+            <Text style={styles.userName}>{userName}</Text>
             <Text style={styles.headerSubtitle}>
               Let's take care of your body today.
             </Text>
           </View>
 
           <Pressable style={styles.profileButton}>
-            <UserRound
-              size={23}
-              color={Colors.light.primary}
-            />
+            <UserRound size={23} color={Colors.light.primary} />
           </Pressable>
         </View>
 
-        {/* DAILY NUTRITION CARD */}
-
+        {/* Daily Nutrition */}
         <GlassCard style={styles.nutritionCard}>
           <View style={styles.nutritionHeader}>
-            <Text style={styles.nutritionTitle}>
-              Daily Nutrition
-            </Text>
+            <Text style={styles.nutritionTitle}>Daily Nutrition</Text>
           </View>
 
           <View style={styles.nutritionMain}>
-            {/* EATEN AND DAILY GOAL */}
-
             <View style={styles.calorieInfo}>
-
-              {/* EATEN CALORIES */}
-
               <View style={styles.calorieRow}>
                 <View style={styles.eatenIndicator} />
 
-                <View style={styles.calorieTextContainer}>
-                  <Text style={styles.calorieLabel}>
-                    Eaten
-                  </Text>
+                <View>
+                  <Text style={styles.calorieLabel}>Eaten</Text>
 
                   <View style={styles.calorieValueRow}>
                     <Image
@@ -319,22 +502,16 @@ export default function HomeScreen() {
                         : consumedCalories.toLocaleString()}
                     </Text>
 
-                    <Text style={styles.calorieUnit}>
-                      kcal
-                    </Text>
+                    <Text style={styles.calorieUnit}>kcal</Text>
                   </View>
                 </View>
               </View>
 
-              {/* DAILY CALORIE GOAL */}
-
               <View style={styles.calorieRow}>
                 <View style={styles.goalIndicator} />
 
-                <View style={styles.calorieTextContainer}>
-                  <Text style={styles.calorieLabel}>
-                    Daily Goal
-                  </Text>
+                <View>
+                  <Text style={styles.calorieLabel}>Daily Goal</Text>
 
                   <View style={styles.calorieValueRow}>
                     <Image
@@ -348,24 +525,17 @@ export default function HomeScreen() {
                         ? "..."
                         : goalsError || !nutritionGoals
                         ? "--"
-                        : nutritionGoals.dailyCalories.toLocaleString()}
+                        : calorieGoal.toLocaleString()}
                     </Text>
 
-                    <Text style={styles.calorieUnit}>
-                      kcal
-                    </Text>
+                    <Text style={styles.calorieUnit}>kcal</Text>
                   </View>
                 </View>
               </View>
             </View>
 
-            {/* CIRCULAR CALORIE PROGRESS */}
-
             <View style={styles.ringContainer}>
-              <Svg
-                width={RING_SIZE}
-                height={RING_SIZE}
-              >
+              <Svg width={RING_SIZE} height={RING_SIZE}>
                 <Circle
                   cx={RING_SIZE / 2}
                   cy={RING_SIZE / 2}
@@ -385,8 +555,7 @@ export default function HomeScreen() {
                   fill="none"
                   strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
                   strokeDashoffset={
-                    CIRCUMFERENCE -
-                    (CIRCUMFERENCE * calorieProgress) / 100
+                    CIRCUMFERENCE - CIRCUMFERENCE * calorieProgress
                   }
                   rotation="-90"
                   origin={`${RING_SIZE / 2}, ${RING_SIZE / 2}`}
@@ -400,18 +569,12 @@ export default function HomeScreen() {
                     : remainingCalories.toLocaleString()}
                 </Text>
 
-                <Text style={styles.ringLabel}>
-                  kcal left
-                </Text>
+                <Text style={styles.ringLabel}>kcal left</Text>
               </View>
             </View>
           </View>
 
-          {/* DIVIDER */}
-
           <View style={styles.nutritionDivider} />
-
-          {/* MACRONUTRIENTS */}
 
           <View style={styles.macroContainer}>
             {renderMacro(
@@ -440,146 +603,232 @@ export default function HomeScreen() {
           </View>
         </GlassCard>
 
-        {/* QUICK ACTIONS */}
-
+        {/* Quick Actions */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Quick Actions
-          </Text>
-
-          <Text style={styles.sectionSubtitle}>
-            Explore FitLife
-          </Text>
+          <View>
+            <Text style={styles.sectionTitle}>Quick Actions</Text>
+            <Text style={styles.sectionSubtitle}>Explore FitLife</Text>
+          </View>
         </View>
 
         <View style={styles.actionGrid}>
-          {quickActions.map((item, index) => {
-            const Icon = item.Icon;
-
-            return (
-              <Pressable
-                key={index}
-                style={({ pressed }) => [
-                  styles.actionCard,
-                  pressed && styles.pressed,
+          {quickActions.map((item, index) => (
+            <Pressable
+              key={index}
+              style={({ pressed }) => [
+                styles.actionCard,
+                pressed && styles.pressed,
+              ]}
+              onPress={() => {}}
+            >
+              <View
+                style={[
+                  styles.actionShadow,
+                  {
+                    shadowColor: item.glow,
+                    backgroundColor: item.color,
+                  },
                 ]}
-                onPress={() => {}}
               >
-                <View
-                  style={[
-                    styles.actionShadow,
-                    {
-                      shadowColor: item.glow,
-                      backgroundColor: item.color,
-                    },
-                  ]}
+                <LinearGradient
+                  colors={[item.color, item.secondColor]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.actionGlass}
                 >
-                  <LinearGradient
-                    colors={[item.color, item.secondColor]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.actionGlass}
-                  >
-                    <View
-                      pointerEvents="none"
-                      style={styles.highlightCircle}
-                    />
-
-                    <View>
-                      <Text style={styles.actionTitle}>
-                        {item.title}
-                      </Text>
-
-                      <Text style={styles.actionSubtitle}>
-                        {item.subtitle}
-                      </Text>
-                    </View>
-
-                    <View style={styles.actionArrowButton}>
-                      <ArrowUpRight
-                        size={18}
-                        color={item.color}
-                        strokeWidth={2.6}
-                      />
-                    </View>
-                  </LinearGradient>
-                </View>
-
-                {item.image ? (
-                  <Image
-                    source={item.image}
-                    style={styles.actionImage}
-                    resizeMode="contain"
+                  <View
+                    pointerEvents="none"
+                    style={styles.highlightCircle}
                   />
-                ) : (
-                  <View style={styles.iconBadge}>
-                    <Icon
-                      size={26}
+
+                  <View>
+                    <Text style={styles.actionTitle}>{item.title}</Text>
+                    <Text style={styles.actionSubtitle}>
+                      {item.subtitle}
+                    </Text>
+                  </View>
+
+                  <View style={styles.actionArrowButton}>
+                    <ArrowUpRight
+                      size={18}
                       color={item.color}
-                      strokeWidth={2.4}
+                      strokeWidth={2.6}
                     />
                   </View>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* BODY PROGRESS */}
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Body Progress
-          </Text>
-        </View>
-
-        <Pressable
-          style={({ pressed }) => [
-            styles.progressPressable,
-            pressed && styles.pressed,
-          ]}
-          onPress={() => {}}
-        >
-          <GlassCard style={styles.progressCard}>
-            <View style={styles.bodyProgressContent}>
-              <View style={styles.bodyIconOuter}>
-                <View style={styles.bodyIconRing}>
-                  <LinearGradient
-                    colors={["#4A55D6", "#7B97F2"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.bodyIconInner}
-                  >
-                    <ChartNoAxesColumnIncreasing
-                      size={24}
-                      color="#FFFFFF"
-                      strokeWidth={2.5}
-                    />
-                  </LinearGradient>
-                </View>
-
-                <View style={styles.bodyIconDot} />
-                <View style={styles.bodyIconDotSmall} />
+                </LinearGradient>
               </View>
 
-              <View style={styles.bodyTextContainer}>
-                <Text style={styles.bodyTitle}>
-                  Your Body Journey
-                </Text>
-
-                <Text style={styles.bodySubtitle}>
-                  Track your weekly measurements and body changes.
-                </Text>
-              </View>
-
-              <ArrowUpRight
-                size={22}
-                color={Colors.light.primary}
-                strokeWidth={2.3}
+              <Image
+                source={item.image}
+                style={styles.actionImage}
+                resizeMode="contain"
               />
+            </Pressable>
+          ))}
+        </View>
+
+        {/* Water */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Water</Text>
+
+          <View style={styles.linkRow}>
+            <Droplets size={17} color="#536FE0" />
+            <Text style={styles.linkText}>Today</Text>
+          </View>
+        </View>
+
+        <GlassCard style={styles.waterCard}>
+          <View style={styles.waterCardContent}>
+            <View style={styles.waterInfo}>
+              <View style={styles.waterAmountRow}>
+                <Text style={styles.waterAmount}>
+                  {consumedWater.toLocaleString()}
+                </Text>
+
+                <Text style={styles.waterAmountUnit}>ml</Text>
+              </View>
+
+              <Text style={styles.waterGoalText}>
+                of daily goal{" "}
+                {waterGoal > 0
+                  ? `${(waterGoal / 1000).toFixed(1)}L`
+                  : "--"}
+              </Text>
+
+              <View style={styles.waterDivider} />
+
+              <View style={styles.waterStatusRow}>
+                <Clock size={17} color="#8A8FA8" />
+
+                <Text style={styles.waterStatusText}>
+                  {lastDrink
+                    ? `Last drink ${formatTime(lastDrink)}`
+                    : "No drinks yet"}
+                </Text>
+              </View>
+
+              <View style={styles.waterStatusRow}>
+                <Bell
+                  size={17}
+                  color={goalReached ? "#35A77A" : "#E5386D"}
+                />
+
+                <Text
+                  style={[
+                    styles.waterMessage,
+                    goalReached
+                      ? styles.waterMessageSuccess
+                      : styles.waterMessageWarning,
+                  ]}
+                >
+                  {goalReached
+                    ? "Daily goal reached!"
+                    : consumedWater === 0
+                    ? "Your bottle is empty, refill it!"
+                    : `${waterRemaining.toLocaleString()} ml to go`}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.waterControls}>
+              <Pressable
+                onPress={addWater}
+                style={({ pressed }) => [
+                  styles.waterControlButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Plus size={20} color="#4A55D6" strokeWidth={2.6} />
+              </Pressable>
+
+              <Pressable
+                onPress={removeWater}
+                disabled={consumedWater === 0}
+                style={({ pressed }) => [
+                  styles.waterControlButton,
+                  consumedWater === 0 && styles.disabledButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Minus size={20} color="#4A55D6" strokeWidth={2.6} />
+              </Pressable>
+            </View>
+
+            <WaterBottle progress={waterProgress} />
+          </View>
+        </GlassCard>
+
+        <View style={styles.sectionGap} />
+
+        {/* Body Measurement */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Body measurement</Text>
+        </View>
+
+        {/* Avatar is outside GlassCard so it can extend beyond the card */}
+        <View style={styles.measurementWrapper}>
+          <GlassCard style={styles.measurementCard}>
+            <View>
+              <Text style={styles.measurementLabel}>Weight</Text>
+
+              <View style={styles.weightValueRow}>
+                <Text style={styles.weightValue}>
+                  {loadingGoals
+                    ? "--"
+                    : personalDetails?.currentWeight ?? "--"}
+                </Text>
+
+                <Text style={styles.weightUnit}>kg</Text>
+              </View>
+            </View>
+
+            <View style={styles.measurementDivider} />
+
+            <View style={styles.measurementStats}>
+              <View style={[styles.measurementStat, styles.statStart]}>
+                <Text style={styles.statValue}>
+                  {personalDetails?.height
+                    ? personalDetails.height
+                    : "--"}
+                  <Text style={styles.statUnit}> cm</Text>
+                </Text>
+
+                <Text style={styles.statLabel}>Height</Text>
+              </View>
+
+              <View style={[styles.measurementStat, styles.statMiddle]}>
+                <Text style={styles.statValue}>
+                  {bmi !== null ? bmi : "--"}
+                  <Text style={styles.statUnit}> BMI</Text>
+                </Text>
+
+                <Text
+                  style={[
+                    styles.statLabel,
+                    bmiCategory && { color: bmiCategory.color },
+                  ]}
+                >
+                  {bmiCategory ? bmiCategory.label : "BMI"}
+                </Text>
+              </View>
+
+              <View style={[styles.measurementStat, styles.statEnd]}>
+                <Text style={styles.statValue}>
+                  {bodyFat !== null ? `${bodyFat}%` : "--"}
+                </Text>
+
+                <Text style={styles.statLabel}>Body fat (est.)</Text>
+              </View>
             </View>
           </GlassCard>
-        </Pressable>
+
+          <Image
+            source={bodyAvatarImage}
+            style={styles.bodyAvatar}
+            resizeMode="contain"
+            pointerEvents="none"
+          />
+        </View>
 
         <View style={styles.bottomSpace} />
       </ScrollView>
@@ -598,8 +847,6 @@ const styles = StyleSheet.create({
     paddingTop: 55,
     paddingBottom: 120,
   },
-
-  /* HEADER */
 
   header: {
     flexDirection: "row",
@@ -642,8 +889,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
 
-  /* NUTRITION CARD */
-
+  // Daily Nutrition
   nutritionCard: {
     marginBottom: Spacing.xxl,
     borderRadius: 10,
@@ -669,12 +915,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  /* CALORIE INFORMATION */
-
   calorieInfo: {
     flex: 1,
     justifyContent: "center",
-    gap: 18,
+    gap: 15,
+    paddingTop: 8,
   },
 
   calorieRow: {
@@ -687,7 +932,7 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 5,
     backgroundColor: "#4A55D6",
-    marginRight: 12,
+    marginRight: 10,
   },
 
   goalIndicator: {
@@ -695,16 +940,12 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 5,
     backgroundColor: "#FF5C8D",
-    marginRight: 12,
-  },
-
-  calorieTextContainer: {
-    justifyContent: "center",
+    marginRight: 10,
   },
 
   calorieLabel: {
     color: "#656B85",
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: "Outfit_600SemiBold",
     marginBottom: 3,
   },
@@ -712,42 +953,37 @@ const styles = StyleSheet.create({
   calorieValueRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 4,
   },
 
   calorieEmoji: {
-    width: 30,
-    height: 22,
-    marginRight: 2,
+    width: 26,
+    height: 20,
   },
 
   calorieValue: {
     color: "#000000",
-    fontSize: 25,
+    fontSize: 22,
     fontFamily: "Outfit_600SemiBold",
   },
 
   goalValue: {
     color: "#000000",
-    fontSize: 25,
+    fontSize: 22,
     fontFamily: "Outfit_600SemiBold",
   },
 
   calorieUnit: {
     color: "#656B85",
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Outfit_500Medium",
   },
-
-  /* CIRCULAR PROGRESS */
 
   ringContainer: {
     width: RING_SIZE,
     height: RING_SIZE,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 10,
-    marginTop: -10,
   },
 
   ringCenter: {
@@ -758,18 +994,15 @@ const styles = StyleSheet.create({
 
   ringNumber: {
     color: "#4A55D6",
-    fontSize: 35,
+    fontSize: 27,
     fontFamily: "Outfit_600SemiBold",
   },
 
   ringLabel: {
     color: "#656B85",
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Outfit_500Medium",
-    marginTop: -1,
   },
-
-  /* MACROS */
 
   nutritionDivider: {
     height: 1,
@@ -832,10 +1065,13 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_500Medium",
   },
 
-  /* SECTION HEADERS */
-
+  // Section Headers
   sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: Spacing.md,
+    marginTop: 2,
   },
 
   sectionTitle: {
@@ -851,8 +1087,23 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
 
-  /* QUICK ACTIONS */
+  sectionGap: {
+    height: Spacing.xl,
+  },
 
+  linkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+
+  linkText: {
+    color: "#536FE0",
+    fontSize: 15,
+    fontFamily: "Outfit_500Medium",
+  },
+
+  // Quick Actions
   actionGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -887,10 +1138,10 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     justifyContent: "space-between",
     overflow: "hidden",
-    borderTopLeftRadius: CARD_RADIUS - 10,
+    borderTopLeftRadius: CARD_RADIUS,
     borderTopRightRadius: CARD_BIG_RADIUS,
-    borderBottomLeftRadius: CARD_RADIUS - 10,
-    borderBottomRightRadius: CARD_RADIUS - 10,
+    borderBottomLeftRadius: CARD_RADIUS,
+    borderBottomRightRadius: CARD_RADIUS,
   },
 
   highlightCircle: {
@@ -901,26 +1152,6 @@ const styles = StyleSheet.create({
     height: 140,
     borderRadius: 70,
     backgroundColor: "rgba(255,255,255,0.18)",
-  },
-
-  iconBadge: {
-    position: "absolute",
-    top: -20,
-    left: 14,
-    width: 60,
-    height: 60,
-    borderRadius: 18,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000000",
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    elevation: 6,
   },
 
   actionImage: {
@@ -955,108 +1186,348 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: Spacing.sm,
-    shadowColor: "#000000",
+    elevation: 4,
+  },
+
+  // Water
+  waterCard: {
+    borderRadius: 10,
+    borderTopRightRadius: 70,
+  },
+
+  waterCardContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 190,
+  },
+
+  waterInfo: {
+    flex: 1,
+    paddingRight: 6,
+  },
+
+  waterAmountRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+  },
+
+  waterAmount: {
+    color: "#4A55D6",
+    fontSize: 44,
+    fontFamily: "Outfit_600SemiBold",
+  },
+
+  waterAmountUnit: {
+    color: "#4A55D6",
+    fontSize: 22,
+    fontFamily: "Outfit_500Medium",
+    marginLeft: 5,
+  },
+
+  waterGoalText: {
+    color: "#252B50",
+    fontSize: 14,
+    fontFamily: "Outfit_500Medium",
+    marginTop: 2,
+  },
+
+  waterDivider: {
+    height: 1,
+    backgroundColor: "#E6E9F4",
+    marginVertical: 16,
+  },
+
+  waterStatusRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    marginBottom: 9,
+  },
+
+  waterStatusText: {
+    color: "#8A8FA8",
+    fontSize: 13,
+    fontFamily: "Outfit_500Medium",
+    flex: 1,
+  },
+
+  waterMessage: {
+    fontSize: 13,
+    fontFamily: "Outfit_600SemiBold",
+    flex: 1,
+  },
+
+  waterMessageSuccess: {
+    color: "#35A77A",
+  },
+
+  waterMessageWarning: {
+    color: "#E5386D",
+  },
+
+  waterControls: {
+    height: 130,
+    justifyContent: "space-between",
+    marginHorizontal: 8,
+  },
+
+  waterControlButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 5,
+    shadowColor: "#4A55D6",
     shadowOffset: {
       width: 0,
       height: 4,
     },
-    shadowOpacity: 0.16,
-    shadowRadius: 6,
-    elevation: 4,
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
   },
 
+  disabledButton: {
+    opacity: 0.35,
+  },
+
+  // Water Bottle
+  bottleArea: {
+    width: 84,
+    height: 190,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  bottle: {
+    width: 78,
+    height: 182,
+    borderRadius: 39,
+    borderWidth: 3,
+    borderColor: "#DDE3F8",
+    backgroundColor: "#EEF1FF",
+    overflow: "hidden",
+    position: "relative",
+  },
+
+  bottleWater: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    overflow: "hidden",
+  },
+
+  waterFill: {
+    position: "absolute",
+    top: WAVE_HEIGHT / 2,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+
+  waveSvg: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+
+  bubble: {
+    position: "absolute",
+    backgroundColor: "rgba(255,255,255,0.85)",
+    borderRadius: 20,
+  },
+
+  bubbleOne: {
+    width: 5,
+    height: 5,
+    left: 15,
+    top: 32,
+  },
+
+  bubbleTwo: {
+    width: 4,
+    height: 4,
+    right: 17,
+    top: 48,
+  },
+
+  bubbleThree: {
+    width: 6,
+    height: 6,
+    left: 29,
+    top: 66,
+  },
+
+  bubbleFour: {
+    width: 4,
+    height: 4,
+    right: 13,
+    top: 89,
+  },
+
+  bubbleFive: {
+    width: 5,
+    height: 5,
+    left: 12,
+    top: 110,
+  },
+
+  bubbleSix: {
+    width: 3,
+    height: 3,
+    right: 25,
+    top: 125,
+  },
+
+  bottleShine: {
+    position: "absolute",
+    top: 19,
+    left: 9,
+    width: 5,
+    height: 85,
+    borderRadius: 5,
+    backgroundColor: "rgba(255,255,255,0.55)",
+  },
+
+  bottleShineSmall: {
+    position: "absolute",
+    top: 30,
+    right: 10,
+    width: 3,
+    height: 42,
+    borderRadius: 5,
+    backgroundColor: "rgba(255,255,255,0.3)",
+  },
+
+  bottlePercentWrap: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  bottlePercent: {
+    fontSize: 26,
+    fontFamily: "Outfit_600SemiBold",
+  },
+
+  bottlePercentLight: {
+    color: "#FFFFFF",
+  },
+
+  bottlePercentDark: {
+    color: "#4A55D6",
+  },
+
+  bottlePercentSign: {
+    fontSize: 16,
+    fontFamily: "Outfit_500Medium",
+  },
+
+  // Body Measurement
+  measurementWrapper: {
+    position: "relative",
+    overflow: "visible",
+    marginBottom: Spacing.xxl,
+  },
+
+  measurementCard: {
+    borderRadius: 10,
+    borderTopRightRadius: 70,
+    marginBottom: 0,
+  },
+
+  bodyAvatar: {
+    position: "absolute",
+    width: 180,
+    height: 190,
+    right: 10,
+    bottom: 70,
+    zIndex: 10,
+  },
+
+  measurementLabel: {
+    color: "#252B50",
+    fontSize: 15,
+    fontFamily: "Outfit_500Medium",
+  },
+
+  weightValueRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    marginTop: 4,
+  },
+
+  weightValue: {
+    color: "#4A55D6",
+    fontSize: 50,
+    fontFamily: "Outfit_600SemiBold",
+  },
+
+  weightUnit: {
+    color: "#4A55D6",
+    fontSize: 22,
+    fontFamily: "Outfit_500Medium",
+    marginLeft: 6,
+  },
+
+  measurementDivider: {
+    height: 1,
+    backgroundColor: "#E6E9F4",
+    marginVertical: 20,
+  },
+
+  measurementStats: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+
+  measurementStat: {
+    flex: 1,
+  },
+
+  statStart: {
+    alignItems: "flex-start",
+  },
+
+  statMiddle: {
+    alignItems: "flex-start",
+    paddingLeft: 8,
+  },
+
+  statEnd: {
+    alignItems: "flex-end",
+  },
+
+  statValue: {
+    color: "#252B50",
+    fontSize: 19,
+    fontFamily: "Outfit_500Medium",
+  },
+
+  statUnit: {
+    color: "#252B50",
+    fontSize: 15,
+    fontFamily: "Outfit_400Regular",
+  },
+
+  statLabel: {
+    color: "#8A8FA8",
+    fontSize: 15,
+    fontFamily: "Outfit_400Regular",
+    marginTop: 4,
+  },
+
+  // Common
   pressed: {
     opacity: 0.92,
     transform: [{ scale: 0.97 }],
-  },
-
-  /* BODY PROGRESS */
-
-  progressPressable: {
-    borderRadius: Radius.medium,
-  },
-
-  progressCard: {
-    width: "100%",
-    borderRadius: Radius.medium,
-  },
-
-  bodyProgressContent: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  bodyIconOuter: {
-    width: 66,
-    height: 66,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  bodyIconRing: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: "#EEF1FF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  bodyIconInner: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    transform: [{ rotate: "-8deg" }],
-    shadowColor: "#4A55D6",
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-
-  bodyIconDot: {
-    position: "absolute",
-    top: 2,
-    right: 4,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: "#7B97F2",
-  },
-
-  bodyIconDotSmall: {
-    position: "absolute",
-    bottom: 4,
-    left: 2,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: "#B7C4FA",
-  },
-
-  bodyTextContainer: {
-    flex: 1,
-    marginLeft: Spacing.sm,
-    marginRight: Spacing.sm,
-  },
-
-  bodyTitle: {
-    color: Colors.light.text,
-    fontSize: Typography.body.fontSize,
-    fontFamily: "Outfit_800ExtraBold",
-  },
-
-  bodySubtitle: {
-    color: Colors.light.textSecondary,
-    fontSize: Typography.caption.fontSize - 1,
-    fontFamily: "Outfit_500Medium",
-    lineHeight: 16,
-    marginTop: Spacing.xs,
   },
 
   bottomSpace: {

@@ -3,8 +3,8 @@ export const Colors = {
     background: "#E6E8F2",
     surface: "#FFFFFF",
 
-    glass: "rgba(255, 255, 255, 0.75)",
-    glassBorder: "rgba(255, 255, 255, 0.95)",
+    glass: "#FFFFFF",
+    glassBorder: "rgb(228, 236, 253)",
 
     primary: "#4A55D6",
     primaryLight: "#EEF0FF",

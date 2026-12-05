@@ -27,6 +27,7 @@ import {
 } from "phosphor-react-native";
 
 import HomeScreen from "../screens/home/HomeScreen";
+import NutritionScreen from "../screens/nutrition/NutritionScreen";
 
 import { Colors } from "../theme/colors";
 import { Spacing } from "../theme/spacing";
@@ -58,9 +59,6 @@ const TAB_ICONS: Record<string, React.ComponentType<any>> = {
   Profile: UserCircle,
 };
 
-function NutritionScreen() {
-  return <PlaceholderScreen title="Nutrition" />;
-}
 
 function ScanScreen() {
   return <PlaceholderScreen title="Food Scanner" />;
