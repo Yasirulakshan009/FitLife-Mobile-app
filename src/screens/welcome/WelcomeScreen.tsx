@@ -9,7 +9,7 @@ import {
 } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
-import GlassButton from "../../components/common/GlassButton";
+import GlassButton from "../../components/buttons/GlassButton";
 import { Typography } from "../../theme/typography";
 import { useNavigation } from "@react-navigation/native";
 
@@ -27,8 +27,8 @@ export default function WelcomeScreen() {
       >
         <LinearGradient
           colors={[
-            "rgba(10, 35, 65, 0.02)",
-            "rgba(3, 17, 32, 0.5)",
+            "rgba(10, 35, 65, 0.20)",
+            "rgba(3, 17, 32, 0.60)",
             "rgba(10, 35, 65, 0.82)",
           ]}
           locations={[0, 0.55, 0.80]}

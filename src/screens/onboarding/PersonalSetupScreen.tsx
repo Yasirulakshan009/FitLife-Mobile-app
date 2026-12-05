@@ -1,8 +1,8 @@
+
 import React, { useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   StyleSheet,
   ScrollView,
   Pressable,
@@ -23,11 +23,18 @@ import {
 import { auth, db } from "../../services/firebase/firebaseConfig";
 
 import {
-    calculateNutritionGoals,
-    type Gender,
-    type ActivityLevel,
-    type FitnessGoal,
+  calculateNutritionGoals,
+  type Gender,
+  type ActivityLevel,
+  type FitnessGoal,
 } from "../../utils/nutritionCalculator";
+
+import NumberInput from "../../components/inputs/NumberInput";
+import OptionButton from "../../components/buttons/OptionButton";
+
+import { Typography } from "../../theme/typography";
+import { Colors } from "../../theme/colors";
+
 
 const activityOptions = [
   {
@@ -52,6 +59,7 @@ const activityOptions = [
   },
 ];
 
+// Fitness goal options
 const goalOptions = [
   {
     label: "Lose Weight",
@@ -75,7 +83,6 @@ const goalOptions = [
   },
 ];
 
-
 export default function PersonalSetupScreen() {
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("Male");
@@ -88,6 +95,7 @@ export default function PersonalSetupScreen() {
 
   const [isSaving, setIsSaving] = useState(false);
 
+  // Validate details, calculate nutrition goals and save to Firebase
   const handleContinue = async () => {
     if (
       !age.trim() ||
@@ -222,89 +230,9 @@ export default function PersonalSetupScreen() {
     }
   };
 
-  const OptionButton = ({
-    label,
-    selected,
-    onPress,
-    description,
-  }: {
-    label: string;
-    selected: boolean;
-    onPress: () => void;
-    description?: string;
-  }) => (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-      style={[
-        styles.optionButton,
-        description && styles.descriptiveOption,
-        selected && styles.selectedOption,
-      ]}
-    >
-      <View style={styles.optionContent}>
-        <Text
-          style={[
-            styles.optionText,
-            selected && styles.selectedOptionText,
-          ]}
-        >
-          {label}
-        </Text>
-
-        {description ? (
-          <Text style={styles.optionDescription}>
-            {description}
-          </Text>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-
-  const NumberInput = ({
-    label,
-    value,
-    onChangeText,
-    placeholder,
-    unit,
-  }: {
-    label: string;
-    value: string;
-    onChangeText: (text: string) => void;
-    placeholder: string;
-    unit: string;
-  }) => (
-    <View style={styles.inputGroup}>
-      <Text style={styles.inputLabel}>{label}</Text>
-
-      <View style={styles.inputWrapper}>
-        <TextInput
-          style={styles.input}
-          value={value}
-          onChangeText={(text) =>
-            onChangeText(text.replace(/[^0-9.]/g, ""))
-          }
-          placeholder={placeholder}
-          placeholderTextColor="#8A9BB0"
-          keyboardType="decimal-pad"
-          maxLength={6}
-        />
-
-        <Text style={styles.unitText}>{unit}</Text>
-      </View>
-    </View>
-  );
-
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
-
-      <LinearGradient
-        colors={["#DCEAFF", "#F1F5FF", "#FFFFFF"]}
-        style={styles.background}
-      />
-
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -312,7 +240,7 @@ export default function PersonalSetupScreen() {
       >
         <View style={styles.header}>
           <View style={styles.headerIcon}>
-            <UserRound size={25} color="#007AFF" />
+            <UserRound size={25} color="#4A55D6" />
           </View>
 
           <Text style={styles.stepText}>
@@ -435,7 +363,7 @@ export default function PersonalSetupScreen() {
           ]}
         >
           <LinearGradient
-            colors={["#1688FF", "#007AFF", "#0063D1"]}
+            colors={["#5F7CEA", "#4A55D6", "#373FAF"]}
             style={styles.buttonGradient}
           >
             {isSaving ? (
@@ -462,10 +390,10 @@ export default function PersonalSetupScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+container: {
     flex: 1,
-    backgroundColor: "#F1F5FF",
-  },
+    backgroundColor: Colors.light.background,
+},
 
   background: {
     position: "absolute",
@@ -489,31 +417,34 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 17,
-    backgroundColor: "#FFFFFF",
+    backgroundColor:Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#B8D9FF",
+    borderColor: "#D8D3F2",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 18,
   },
 
   stepText: {
-    color: "#007AFF",
-    fontSize: 11,
-    fontWeight: "800",
+    color: "#4A55D6",
+    ...Typography.caption,
+    fontFamily: "Outfit_700Bold",
     letterSpacing: 2,
     marginBottom: 10,
   },
 
   title: {
-    color: "#17365D",
+    color: "#25243A",
+    ...Typography.heading,
+    fontFamily: "Outfit_800ExtraBold",
     fontSize: 32,
-    fontWeight: "900",
     lineHeight: 39,
   },
 
   subtitle: {
-    color: "#526B89",
+    color: "#62627A",
+    ...Typography.body,
+    fontFamily: "Outfit_400Regular",
     fontSize: 14,
     lineHeight: 21,
     marginTop: 12,
@@ -521,115 +452,48 @@ const styles = StyleSheet.create({
   },
 
   section: {
-    backgroundColor: "rgba(255,255,255,0.78)",
+    backgroundColor:Colors.light.surface,
     borderRadius: 23,
     borderWidth: 1,
-    borderColor: "#D5E6FF",
+    borderColor: "#E3DFF5",
     padding: 18,
     marginBottom: 20,
     gap: 13,
   },
 
   sectionTitle: {
-    color: "#17365D",
+    color: "#25243A",
+    ...Typography.title,
+    fontFamily: "Outfit_700Bold",
     fontSize: 18,
-    fontWeight: "800",
   },
 
   sectionDescription: {
-    color: "#71839B",
+    color: "#62627A",
+    ...Typography.body,
+    fontFamily: "Outfit_400Regular",
     fontSize: 13,
     lineHeight: 19,
     marginTop: -7,
   },
 
-  inputGroup: {
-    gap: 8,
-  },
-
   inputLabel: {
-    color: "#29496D",
+    color: "#3E4260",
+    ...Typography.body,
+    fontFamily: "Outfit_600SemiBold",
     fontSize: 13,
-    fontWeight: "700",
-  },
-
-  inputWrapper: {
-    height: 53,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F6FAFF",
-    borderWidth: 1,
-    borderColor: "#C8DFFF",
-    borderRadius: 14,
-    paddingHorizontal: 14,
-  },
-
-  input: {
-    flex: 1,
-    height: "100%",
-    color: "#17365D",
-    fontSize: 15,
-    fontWeight: "600",
-  },
-
-  unitText: {
-    color: "#007AFF",
-    fontSize: 12,
-    fontWeight: "700",
   },
 
   optionRow: {
+    width: "100%",
     flexDirection: "row",
     gap: 8,
+    alignItems: "stretch",
   },
 
   optionColumn: {
-    gap: 9,
-  },
-
-  optionButton: {
-    flex: 1,
-    minHeight: 45,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 13,
-    backgroundColor: "#F5F9FF",
-    borderWidth: 1,
-    borderColor: "#D5E6FF",
-  },
-
-  descriptiveOption: {
-    alignItems: "flex-start",
-    minHeight: 65,
-  },
-
-  optionContent: {
-    gap: 5,
-  },
-
-  optionDescription: {
-    color: "#71839B",
-    fontSize: 12,
-    lineHeight: 17,
-  },
-
-  selectedOption: {
-    backgroundColor: "#E5F1FF",
-    borderColor: "#007AFF",
-    borderWidth: 1.5,
-  },
-
-  optionText: {
-    color: "#526B89",
-    fontSize: 13,
-    fontWeight: "600",
-  },
-
-  selectedOptionText: {
-    color: "#007AFF",
-    fontWeight: "800",
+    width: "100%",
+    gap: 10,
   },
 
   continueButton: {
@@ -637,10 +501,10 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     marginTop: 5,
     elevation: 4,
-    shadowColor: "#007AFF",
+    shadowColor: "#4A55D6",
     shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
   },
 
   buttonGradient: {
@@ -653,8 +517,9 @@ const styles = StyleSheet.create({
 
   continueText: {
     color: "#FFFFFF",
+    ...Typography.button,
+    fontFamily: "Outfit_700Bold",
     fontSize: 15,
-    fontWeight: "800",
   },
 
   buttonPressed: {
@@ -667,7 +532,9 @@ const styles = StyleSheet.create({
   },
 
   footerText: {
-    color: "#8295AB",
+    color: "#77778F",
+    ...Typography.caption,
+    fontFamily: "Outfit_400Regular",
     fontSize: 11,
     textAlign: "center",
     lineHeight: 17,

@@ -17,8 +17,8 @@ import {
   sendPasswordResetEmail,
 } from "firebase/auth";
 
-import GlassInput from "../../components/common/GlassInput";
-import GlassButton from "../../components/common/GlassButton";
+import GlassInput from "../../components/inputs/GlassInput";
+import GlassButton from "../../components/buttons/GlassButton";
 import { Typography } from "../../theme/typography";
 import { useNavigation } from "@react-navigation/native";
 import { auth } from "../../services/firebase/firebaseConfig";

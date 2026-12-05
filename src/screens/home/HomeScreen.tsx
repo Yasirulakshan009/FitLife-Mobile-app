@@ -28,6 +28,8 @@ import { Colors } from "../../theme/colors";
 import { Spacing, Radius } from "../../theme/spacing";
 import { Typography } from "../../theme/typography";
 
+import GlassCard from "../../components/cards/GlassCard";
+
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../../services/firebase/firebaseConfig";
 
@@ -87,11 +89,14 @@ const quickActions: QuickAction[] = [
   },
 ];
 
+const eatenImage = require("../../assets/images/nutrition/eaten.png");
+const goalImage = require("../../assets/images/nutrition/daily-goal.png");
+
 const CARD_RADIUS = 22;
 const CARD_BIG_RADIUS = 64;
 
-const RING_SIZE = 120;
-const RING_STROKE = 10;
+const RING_SIZE = 140;
+const RING_STROKE = 8;
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
@@ -223,7 +228,6 @@ export default function HomeScreen() {
           />
         </View>
 
-        {/* Consumed value / Goal value */}
         <View style={styles.macroValueRow}>
           <Text style={styles.macroConsumed}>
             {goal !== undefined ? `${consumed}g` : "--"}
@@ -278,7 +282,7 @@ export default function HomeScreen() {
 
         {/* DAILY NUTRITION CARD */}
 
-        <View style={styles.nutritionCard}>
+        <GlassCard style={styles.nutritionCard}>
           <View style={styles.nutritionHeader}>
             <Text style={styles.nutritionTitle}>
               Daily Nutrition
@@ -301,9 +305,11 @@ export default function HomeScreen() {
                   </Text>
 
                   <View style={styles.calorieValueRow}>
-                    <Text style={styles.calorieEmoji}>
-                      🥣
-                    </Text>
+                    <Image
+                      source={eatenImage}
+                      style={styles.calorieEmoji}
+                      resizeMode="contain"
+                    />
 
                     <Text style={styles.calorieValue}>
                       {loadingGoals
@@ -331,9 +337,11 @@ export default function HomeScreen() {
                   </Text>
 
                   <View style={styles.calorieValueRow}>
-                    <Text style={styles.calorieEmoji}>
-                      🎯
-                    </Text>
+                    <Image
+                      source={goalImage}
+                      style={styles.calorieEmoji}
+                      resizeMode="contain"
+                    />
 
                     <Text style={styles.goalValue}>
                       {loadingGoals
@@ -430,7 +438,7 @@ export default function HomeScreen() {
               "#F9F0CE"
             )}
           </View>
-        </View>
+        </GlassCard>
 
         {/* QUICK ACTIONS */}
 
@@ -532,7 +540,7 @@ export default function HomeScreen() {
           ]}
           onPress={() => {}}
         >
-          <View style={styles.progressCard}>
+          <GlassCard style={styles.progressCard}>
             <View style={styles.bodyProgressContent}>
               <View style={styles.bodyIconOuter}>
                 <View style={styles.bodyIconRing}>
@@ -570,7 +578,7 @@ export default function HomeScreen() {
                 strokeWidth={2.3}
               />
             </View>
-          </View>
+          </GlassCard>
         </Pressable>
 
         <View style={styles.bottomSpace} />
@@ -637,21 +645,9 @@ const styles = StyleSheet.create({
   /* NUTRITION CARD */
 
   nutritionCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 25,
-    borderTopRightRadius: 80,
-    padding: 20,
     marginBottom: Spacing.xxl,
-    borderWidth: 1,
-    borderColor: "#F0F1F8",
-    shadowColor: "#6572B8",
-    shadowOffset: {
-      width: 0,
-      height: 7,
-    },
-    shadowOpacity: 0.09,
-    shadowRadius: 16,
-    elevation: 5,
+    borderRadius: 10,
+    borderTopRightRadius: 90,
   },
 
   nutritionHeader: {
@@ -662,7 +658,7 @@ const styles = StyleSheet.create({
 
   nutritionTitle: {
     color: "#20243A",
-    fontSize: 17,
+    fontSize: 20,
     fontFamily: "Outfit_700Bold",
     marginBottom: 20,
   },
@@ -687,7 +683,7 @@ const styles = StyleSheet.create({
   },
 
   eatenIndicator: {
-    width: 6,
+    width: 5,
     height: 50,
     borderRadius: 5,
     backgroundColor: "#4A55D6",
@@ -695,7 +691,7 @@ const styles = StyleSheet.create({
   },
 
   goalIndicator: {
-    width: 6,
+    width: 5,
     height: 50,
     borderRadius: 5,
     backgroundColor: "#FF5C8D",
@@ -708,7 +704,7 @@ const styles = StyleSheet.create({
 
   calorieLabel: {
     color: "#656B85",
-    fontSize: 14,
+    fontSize: 16,
     fontFamily: "Outfit_600SemiBold",
     marginBottom: 3,
   },
@@ -720,19 +716,21 @@ const styles = StyleSheet.create({
   },
 
   calorieEmoji: {
-    fontSize: 16,
+    width: 30,
+    height: 22,
+    marginRight: 2,
   },
 
   calorieValue: {
-    color: "#252B50",
-    fontSize: 23,
-    fontFamily: "Outfit_800ExtraBold",
+    color: "#000000",
+    fontSize: 25,
+    fontFamily: "Outfit_600SemiBold",
   },
 
   goalValue: {
-    color: "#FF5C8D",
-    fontSize: 23,
-    fontFamily: "Outfit_800ExtraBold",
+    color: "#000000",
+    fontSize: 25,
+    fontFamily: "Outfit_600SemiBold",
   },
 
   calorieUnit: {
@@ -759,9 +757,9 @@ const styles = StyleSheet.create({
   },
 
   ringNumber: {
-    color: "#3545B5",
-    fontSize: 28,
-    fontFamily: "Outfit_700Bold",
+    color: "#4A55D6",
+    fontSize: 35,
+    fontFamily: "Outfit_600SemiBold",
   },
 
   ringLabel: {
@@ -859,13 +857,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: 40,
+    rowGap: 50,
     marginTop: 22,
     marginBottom: Spacing.xxl + 3,
   },
 
   actionCard: {
-    width: "48%",
+    width: "46%",
   },
 
   actionShadow: {
@@ -877,22 +875,22 @@ const styles = StyleSheet.create({
       width: 0,
       height: 10,
     },
-    shadowOpacity: 0.3,
-    shadowRadius: 14,
-    elevation: 8,
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    elevation: 14,
   },
 
   actionGlass: {
-    minHeight: 180,
+    minHeight: 190,
     paddingHorizontal: 16,
     paddingTop: 36,
     paddingBottom: 14,
     justifyContent: "space-between",
     overflow: "hidden",
-    borderTopLeftRadius: CARD_RADIUS-10,
+    borderTopLeftRadius: CARD_RADIUS - 10,
     borderTopRightRadius: CARD_BIG_RADIUS,
-    borderBottomLeftRadius: CARD_RADIUS-10,
-    borderBottomRightRadius: CARD_RADIUS-10,
+    borderBottomLeftRadius: CARD_RADIUS - 10,
+    borderBottomRightRadius: CARD_RADIUS - 10,
   },
 
   highlightCircle: {
@@ -937,7 +935,7 @@ const styles = StyleSheet.create({
   actionTitle: {
     fontSize: Typography.body.fontSize + 5,
     fontFamily: "Outfit_800ExtraBold",
-    marginTop: Spacing.xxxl,
+    marginTop: Spacing.xxxl + 5,
     color: "#FFFFFF",
   },
 
@@ -980,18 +978,7 @@ const styles = StyleSheet.create({
 
   progressCard: {
     width: "100%",
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
     borderRadius: Radius.medium,
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#4A55D6",
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    elevation: 5,
   },
 
   bodyProgressContent: {
