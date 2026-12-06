@@ -1,5 +1,4 @@
-
-import React from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -9,6 +8,9 @@ import {
   Pressable,
   Image,
   ImageSourcePropType,
+  Dimensions,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,21 +21,14 @@ import {
   Flame,
   Plus,
   Utensils,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react-native";
 
 import { Colors } from "../../theme/colors";
 import { Typography } from "../../theme/typography";
-
-// --------------------------------------------------
-// SAMPLE UI DATA
-// --------------------------------------------------
-
-const DAILY_TARGET = 2500;
-const CONSUMED_CALORIES = 525;
-const REMAINING_CALORIES = DAILY_TARGET - CONSUMED_CALORIES;
-
-// Static sample recommendation for UI preview
-const RECOMMENDED_CALORIES = 659;
+import { auth, db } from "../../services/firebase/firebaseConfig";
+import { doc, onSnapshot } from "firebase/firestore";
 
 interface Meal {
   id: string;
@@ -47,55 +42,302 @@ interface Meal {
   image?: ImageSourcePropType;
 }
 
+interface NutritionGoals {
+  dailyCalories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  dailyWater: number;
+}
+
+interface NutritionTip {
+  title: string;
+  description: string;
+  examples: string;
+  image: ImageSourcePropType;
+}
+
 const meals: Meal[] = [
-    {
-      id: "breakfast",
-      title: "Breakfast",
-      isLogged: true,
-      calories: 525,
-      items: ["Bread", "Peanut butter", "Apple"],
-      gradient: ["#FF7E8B", "#FF9F85"],
-      glow: "#FF8A8A",
-      buttonColor: "#E85E6B",
-      image: require("../../assets/images/meals/breakfast.png"),
-    },
-    {
-      id: "lunch",
-      title: "Lunch",
-      isLogged: false,
-      gradient: ["#4A55D6", "#7B97F2"],
-      glow: "#4A91FF",
-      buttonColor: "#3442B7",
-      image: require("../../assets/images/meals/lunch.png"),
-    },
-    {
-      id: "snacks",
-      title: "Snacks",
-      isLogged: false,
-      gradient: ["#FF8FB1", "#F5447C"],
-      glow: "#FF5C8D",
-      buttonColor: "#E93670",
-      image: require("../../assets/images/meals/snack.png"),
-    },
-    {
-      id: "dinner",
-      title: "Dinner",
-      isLogged: false,
-      gradient: ["#6A62D6", "#3D3A9E"],
-      glow: "#5B54C8",
-      buttonColor: "#302B86",
-      image: require("../../assets/images/meals/dinner.png"),
-    },
+  {
+    id: "breakfast",
+    title: "Breakfast",
+    isLogged: true,
+    calories: 525,
+    items: ["Bread", "Peanut butter", "Apple"],
+    gradient: ["#FF7E8B", "#FF9F85"],
+    glow: "#FF8A8A",
+    buttonColor: "#E85E6B",
+    image: require("../../assets/images/meals/breakfast.png"),
+  },
+  {
+    id: "lunch",
+    title: "Lunch",
+    isLogged: false,
+    gradient: ["#4A55D6", "#7B97F2"],
+    glow: "#4A91FF",
+    buttonColor: "#3442B7",
+    image: require("../../assets/images/meals/lunch.png"),
+  },
+  {
+    id: "snacks",
+    title: "Snacks",
+    isLogged: false,
+    gradient: ["#FF8FB1", "#F5447C"],
+    glow: "#FF5C8D",
+    buttonColor: "#E93670",
+    image: require("../../assets/images/meals/snack.png"),
+  },
+  {
+    id: "dinner",
+    title: "Dinner",
+    isLogged: false,
+    gradient: ["#6A62D6", "#3D3A9E"],
+    glow: "#5B54C8",
+    buttonColor: "#302B86",
+    image: require("../../assets/images/meals/dinner.png"),
+  },
 ];
 
-const CARD_RADIUS = 22;
+const CARD_RADIUS = 10;
 const CARD_BIG_RADIUS = 64;
 
-// --------------------------------------------------
-// MAIN SCREEN
-// --------------------------------------------------
+const PRIMARY = "#4A55D6";
+const CONSUMED_COLOR = "#E85E9B";
+const GOAL_COLOR = "#4A55D6";
+
+const SCREEN_WIDTH = Dimensions.get("window").width;
+const TIP_CARD_WIDTH = SCREEN_WIDTH - 40;
+
+const nutritionTips: NutritionTip[] = [
+  {
+    title: "Eat Enough Protein",
+    description:
+      "Include protein-rich foods in your daily meals to support muscle growth and recovery.",
+    examples: "Eggs  •  Fish  •  Chicken  •  Milk",
+    image: require("../../assets/images/nutrition-tips/protein.png"),
+  },
+  {
+    title: "Build Balanced Meals",
+    description:
+      "Include carbohydrates, protein and healthy fats to maintain a balanced diet.",
+    examples: "Rice  •  Eggs  •  Vegetables  •  Fish",
+    image: require("../../assets/images/nutrition-tips/balanced-meal.png"),
+  },
+  {
+    title: "Choose Healthy Calories",
+    description:
+      "Choose nutrient-rich foods to meet your daily calorie needs and support your fitness goals.",
+    examples: "Nuts  •  Avocado  •  Milk  •  Peanut Butter",
+    image: require("../../assets/images/nutrition-tips/healthy-calories.png"),
+  },
+  {
+    title: "Eat More Fruits & Vegetables",
+    description:
+      "Fruits and vegetables provide important vitamins, minerals and fibre for good health.",
+    examples: "Banana  •  Apple  •  Carrot  •  Green Vegetables",
+    image: require("../../assets/images/nutrition-tips/fruits-vegetables.png"),
+  },
+];
+
+const getDateKey = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
+const formatWater = (value: number) => {
+  return `${(value / 1000).toFixed(1)} L`;
+};
 
 export default function NutritionScreen() {
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [calendarVisible, setCalendarVisible] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
+
+  const [goals, setGoals] = useState<NutritionGoals>({
+    dailyCalories: 0,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+    dailyWater: 0,
+  });
+
+  const [loadingGoals, setLoadingGoals] = useState(true);
+  const [tipIndex, setTipIndex] = useState(0);
+
+  const tipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  const todayKey = getDateKey(new Date());
+  const selectedDateKey = getDateKey(selectedDate);
+  const isToday = selectedDateKey === todayKey;
+
+  useEffect(() => {
+    const user = auth.currentUser;
+
+    if (!user) {
+      setLoadingGoals(false);
+      return;
+    }
+
+    const userRef = doc(db, "users", user.uid);
+
+    const unsubscribe = onSnapshot(
+      userRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          const nutrition = data.nutritionGoals || {};
+
+          setGoals({
+            dailyCalories: Number(nutrition.dailyCalories) || 0,
+            protein: Number(nutrition.protein) || 0,
+            carbs: Number(nutrition.carbs) || 0,
+            fat: Number(nutrition.fat) || 0,
+            dailyWater: Number(nutrition.dailyWater) || 0,
+          });
+        }
+
+        setLoadingGoals(false);
+      },
+      (error) => {
+        console.log("Nutrition goals error:", error);
+        setLoadingGoals(false);
+      }
+    );
+
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const nextIndex = (tipIndex + 1) % nutritionTips.length;
+
+      tipsScrollRef.current?.scrollTo({
+        x: nextIndex * TIP_CARD_WIDTH,
+        y: 0,
+        animated: true,
+      });
+
+      setTipIndex(nextIndex);
+    }, 10000);
+
+    return () => clearTimeout(timer);
+  }, [tipIndex]);
+
+  const calendarDays = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const adjustedFirstDay = firstDay === 0 ? 6 : firstDay - 1;
+
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const days: (number | null)[] = [];
+
+    for (let i = 0; i < adjustedFirstDay; i++) {
+      days.push(null);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      days.push(day);
+    }
+
+    return days;
+  }, [calendarMonth]);
+
+  const changeSelectedDate = (amount: number) => {
+    const newDate = new Date(selectedDate);
+    newDate.setDate(newDate.getDate() + amount);
+
+    if (getDateKey(newDate) > todayKey) {
+      return;
+    }
+
+    setSelectedDate(newDate);
+    setCalendarMonth(newDate);
+  };
+
+  const selectCalendarDate = (day: number) => {
+    const newDate = new Date(
+      calendarMonth.getFullYear(),
+      calendarMonth.getMonth(),
+      day
+    );
+
+    if (getDateKey(newDate) > todayKey) {
+      return;
+    }
+
+    setSelectedDate(newDate);
+    setCalendarVisible(false);
+  };
+
+  const changeCalendarMonth = (amount: number) => {
+    const newMonth = new Date(
+      calendarMonth.getFullYear(),
+      calendarMonth.getMonth() + amount,
+      1
+    );
+
+    const currentMonth = new Date();
+    currentMonth.setDate(1);
+
+    if (newMonth > currentMonth) {
+      return;
+    }
+
+    setCalendarMonth(newMonth);
+  };
+
+  const handleTipSwipe = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const offsetX = event.nativeEvent.contentOffset.x;
+    const index = Math.round(offsetX / TIP_CARD_WIDTH);
+
+    const safeIndex = Math.max(0, Math.min(index, nutritionTips.length - 1));
+
+    setTipIndex(safeIndex);
+  };
+
+  const consumedCalories = 0;
+  const consumedProtein = 0;
+  const consumedCarbs = 0;
+  const consumedFat = 0;
+  const consumedWater = 0;
+
+  const displayMonth = calendarMonth.toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+
+  const renderNutrientRow = (
+    label: string,
+    consumed: string,
+    goal: string,
+    color: string
+  ) => (
+    <View style={styles.nutrientRow}>
+      <View style={styles.nutrientNameContainer}>
+        <View style={[styles.nutrientDot, { backgroundColor: color }]} />
+        <Text style={styles.nutrientLabel}>{label}</Text>
+      </View>
+
+      <View style={styles.nutrientValues}>
+        <View style={styles.valueColumn}>
+          <Text style={styles.valueHeading}>Consumed</Text>
+          <Text style={styles.consumedValue}>{consumed}</Text>
+        </View>
+
+        <View style={styles.valueColumn}>
+          <Text style={styles.valueHeading}>Goal</Text>
+          <Text style={styles.goalValue}>{goal}</Text>
+        </View>
+      </View>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
@@ -104,164 +346,231 @@ export default function NutritionScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* HEADER */}
-
         <View style={styles.header}>
           <View>
-            <Text style={styles.headerSubtitle}>
-              YOUR DAILY NUTRITION
-            </Text>
+            <Text style={styles.headerSubtitle}>YOUR DAILY NUTRITION</Text>
 
-            <Text style={styles.headerTitle}>
-              Food Diary
-            </Text>
+            <Text style={styles.headerTitle}>Food Diary</Text>
           </View>
 
-          <Pressable style={styles.calendarButton}>
-            <CalendarDays
-              size={23}
-              color={Colors.light.primary}
-              strokeWidth={2}
-            />
-          </Pressable>
+          <View style={styles.headerDateSelector}>
+            <Pressable
+              style={styles.headerDateArrow}
+              onPress={() => changeSelectedDate(-1)}
+            >
+              <ChevronLeft size={19} color={PRIMARY} />
+            </Pressable>
+
+            <Pressable
+              style={styles.headerDateDisplay}
+              onPress={() => {
+                setCalendarMonth(selectedDate);
+                setCalendarVisible(!calendarVisible);
+              }}
+            >
+              <CalendarDays size={20} color={PRIMARY} />
+
+              <Text style={styles.headerDateText}>
+                {selectedDate.toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                })}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[styles.headerDateArrow, isToday && styles.disabledArrow]}
+              onPress={() => changeSelectedDate(1)}
+              disabled={isToday}
+            >
+              <ChevronRight size={19} color={isToday ? "#B9BED8" : PRIMARY} />
+            </Pressable>
+          </View>
         </View>
 
-        {/* NUTRITION SUMMARY */}
+        {calendarVisible && (
+          <View style={styles.calendarContainer}>
+            <View style={styles.calendarHeader}>
+              <Pressable
+                style={styles.monthArrow}
+                onPress={() => changeCalendarMonth(-1)}
+              >
+                <ChevronLeft size={21} color={PRIMARY} />
+              </Pressable>
+
+              <Text style={styles.monthTitle}>{displayMonth}</Text>
+
+              <Pressable
+                style={styles.monthArrow}
+                onPress={() => changeCalendarMonth(1)}
+                disabled={
+                  calendarMonth.getFullYear() === new Date().getFullYear() &&
+                  calendarMonth.getMonth() === new Date().getMonth()
+                }
+              >
+                <ChevronRight
+                  size={21}
+                  color={
+                    calendarMonth.getFullYear() === new Date().getFullYear() &&
+                    calendarMonth.getMonth() === new Date().getMonth()
+                      ? "#B9BED8"
+                      : PRIMARY
+                  }
+                />
+              </Pressable>
+            </View>
+
+            <View style={styles.weekDaysRow}>
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+                <Text key={day} style={styles.weekDayText}>
+                  {day}
+                </Text>
+              ))}
+            </View>
+
+            <View style={styles.calendarGrid}>
+              {calendarDays.map((day, index) => {
+                if (day === null) {
+                  return (
+                    <View key={`empty-${index}`} style={styles.calendarDay} />
+                  );
+                }
+
+                const date = new Date(
+                  calendarMonth.getFullYear(),
+                  calendarMonth.getMonth(),
+                  day
+                );
+
+                const isSelected = getDateKey(date) === selectedDateKey;
+
+                const isFuture = getDateKey(date) > todayKey;
+
+                const isCurrentDay = getDateKey(date) === todayKey;
+
+                return (
+                  <Pressable
+                    key={day}
+                    style={[
+                      styles.calendarDay,
+                      isSelected && styles.selectedCalendarDay,
+                      isCurrentDay && !isSelected && styles.currentCalendarDay,
+                    ]}
+                    onPress={() => selectCalendarDate(day)}
+                    disabled={isFuture}
+                  >
+                    <Text
+                      style={[
+                        styles.calendarDayText,
+                        isSelected && styles.selectedCalendarDayText,
+                        isFuture && styles.futureCalendarDayText,
+                        isCurrentDay &&
+                          !isSelected &&
+                          styles.currentCalendarDayText,
+                      ]}
+                    >
+                      {day}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Pressable
+              style={styles.closeCalendarButton}
+              onPress={() => setCalendarVisible(false)}
+            >
+              <Text style={styles.closeCalendarText}>Close Calendar</Text>
+            </Pressable>
+          </View>
+        )}
 
         <View style={styles.summaryCard}>
           <View style={styles.summaryHeader}>
             <View style={styles.summaryTitleContainer}>
               <View style={styles.summaryIcon}>
-                <Flame
-                  size={19}
-                  color={Colors.light.primary}
-                />
+                <Flame size={19} color={PRIMARY} />
               </View>
 
-              <Text style={styles.summaryTitle}>
-                Nutrition Summary
-              </Text>
+              <Text style={styles.summaryTitle}>Nutrition Summary</Text>
             </View>
-
-            <Text style={styles.todayText}>
-              Today
-            </Text>
           </View>
 
-          <View style={styles.calorieRow}>
-            <View>
-              <Text style={styles.consumedLabel}>
-                Calories Consumed
-              </Text>
+          <Text style={styles.historyDescription}>
+            Select a date above to view your nutrition history
+          </Text>
 
-              <View style={styles.consumedValueRow}>
+          <View style={styles.calorieSummary}>
+            <View style={styles.calorieIcon}>
+              <Flame size={19} color="#E85E9B" />
+            </View>
+
+            <View style={styles.calorieDetails}>
+              <Text style={styles.nutrientLabel}>Calories</Text>
+
+              <Text style={styles.calorieSubtext}>Daily energy intake</Text>
+            </View>
+
+            <View style={styles.nutrientValues}>
+              <View style={styles.valueColumn}>
+                <Text style={styles.valueHeading}>Consumed</Text>
                 <Text style={styles.consumedValue}>
-                  {CONSUMED_CALORIES}
+                  {consumedCalories.toLocaleString()} kcal
                 </Text>
+              </View>
 
-                <Text style={styles.kcalText}>
-                  kcal
+              <View style={styles.valueColumn}>
+                <Text style={styles.valueHeading}>Goal</Text>
+                <Text style={styles.goalValue}>
+                  {loadingGoals
+                    ? "..."
+                    : `${goals.dailyCalories.toLocaleString()} kcal`}
                 </Text>
               </View>
             </View>
-
-            <View style={styles.targetContainer}>
-              <Text style={styles.targetLabel}>
-                Daily Target
-              </Text>
-
-              <Text style={styles.targetValue}>
-                {DAILY_TARGET.toLocaleString()}
-              </Text>
-
-              <Text style={styles.targetKcal}>
-                kcal
-              </Text>
-            </View>
           </View>
 
-          {/* PROGRESS BAR */}
+          <View style={styles.summaryDivider} />
 
-          <View style={styles.progressBackground}>
-            <View style={styles.progressFill} />
-          </View>
+          {renderNutrientRow(
+            "Protein",
+            `${consumedProtein} g`,
+            `${goals.protein} g`,
+            "#FF8FB1"
+          )}
 
-          <View style={styles.remainingRow}>
-            <Text style={styles.remainingLabel}>
-              Remaining
-            </Text>
+          <View style={styles.rowDivider} />
 
-            <Text style={styles.remainingValue}>
-              {REMAINING_CALORIES.toLocaleString()} kcal
-            </Text>
-          </View>
+          {renderNutrientRow(
+            "Carbs",
+            `${consumedCarbs} g`,
+            `${goals.carbs} g`,
+            "#5F7CEA"
+          )}
 
-          <View style={styles.macroDivider} />
+          <View style={styles.rowDivider} />
 
-          {/* MACROS */}
+          {renderNutrientRow(
+            "Fat",
+            `${consumedFat} g`,
+            `${goals.fat} g`,
+            "#FFAE8A"
+          )}
 
-          <View style={styles.macroContainer}>
-            <View style={styles.macroItem}>
-              <View
-                style={[
-                  styles.macroDot,
-                  { backgroundColor: "#FF8FB1" },
-                ]}
-              />
+          <View style={styles.rowDivider} />
 
-              <Text style={styles.macroLabel}>
-                Protein
-              </Text>
-
-              <Text style={styles.macroValue}>
-                --g
-              </Text>
-            </View>
-
-            <View style={styles.macroItem}>
-              <View
-                style={[
-                  styles.macroDot,
-                  { backgroundColor: "#5F7CEA" },
-                ]}
-              />
-
-              <Text style={styles.macroLabel}>
-                Carbs
-              </Text>
-
-              <Text style={styles.macroValue}>
-                --g
-              </Text>
-            </View>
-
-            <View style={styles.macroItem}>
-              <View
-                style={[
-                  styles.macroDot,
-                  { backgroundColor: "#FFAE8A" },
-                ]}
-              />
-
-              <Text style={styles.macroLabel}>
-                Fat
-              </Text>
-
-              <Text style={styles.macroValue}>
-                --g
-              </Text>
-            </View>
-          </View>
+          {renderNutrientRow(
+            "Water Intake",
+            formatWater(consumedWater),
+            loadingGoals ? "..." : formatWater(goals.dailyWater),
+            "#4B9CE2"
+          )}
         </View>
-
-        {/* MEALS SECTION */}
 
         <View style={styles.mealSection}>
           <View style={styles.sectionHeader}>
             <View>
-              <Text style={styles.sectionTitle}>
-                Today's Meals
-              </Text>
+              <Text style={styles.sectionTitle}>Today's Meals</Text>
 
               <Text style={styles.sectionSubtitle}>
                 Track your daily food intake
@@ -269,18 +578,11 @@ export default function NutritionScreen() {
             </View>
 
             <View style={styles.mealCount}>
-              <Utensils
-                size={14}
-                color={Colors.light.primary}
-              />
+              <Utensils size={14} color={Colors.light.primary} />
 
-              <Text style={styles.mealCountText}>
-                4 Meals
-              </Text>
+              <Text style={styles.mealCountText}>4 Meals</Text>
             </View>
           </View>
-
-          {/* MEAL CARDS */}
 
           <ScrollView
             horizontal
@@ -290,10 +592,7 @@ export default function NutritionScreen() {
             {meals.map((meal) => (
               <View
                 key={meal.id}
-                style={[
-                  styles.mealShadow,
-                  { shadowColor: meal.glow },
-                ]}
+                style={[styles.mealShadow, { shadowColor: meal.glow }]}
               >
                 <LinearGradient
                   colors={meal.gradient}
@@ -301,20 +600,11 @@ export default function NutritionScreen() {
                   end={{ x: 1, y: 1 }}
                   style={styles.mealCard}
                 >
-                  {/* DECORATIVE CIRCLE */}
-
-                  <View
-                    pointerEvents="none"
-                    style={styles.highlightCircle}
-                  />
+                  <View pointerEvents="none" style={styles.highlightCircle} />
 
                   <View style={styles.mealContent}>
-                    {/* TOP CONTENT */}
-
                     <View style={styles.mealTop}>
-                      <Text style={styles.mealTitle}>
-                        {meal.title}
-                      </Text>
+                      <Text style={styles.mealTitle}>{meal.title}</Text>
 
                       {meal.isLogged ? (
                         <View style={styles.itemsContainer}>
@@ -334,21 +624,17 @@ export default function NutritionScreen() {
                           </Text>
 
                           <Text style={styles.recommendationValue}>
-                            {RECOMMENDED_CALORIES} kcal
+                            659 kcal
                           </Text>
                         </View>
                       )}
                     </View>
 
-                    {/* BOTTOM CONTENT */}
-
                     <View style={styles.mealBottom}>
                       {meal.isLogged ? (
                         <Text style={styles.mealCalories}>
                           {meal.calories?.toLocaleString()}
-                          <Text style={styles.mealCaloriesUnit}>
-                            {" "}kcal
-                          </Text>
+                          <Text style={styles.mealCaloriesUnit}> kcal</Text>
                         </Text>
                       ) : (
                         <Pressable
@@ -366,8 +652,6 @@ export default function NutritionScreen() {
                   </View>
                 </LinearGradient>
 
-                {/* FOOD IMAGE */}
-
                 {meal.image ? (
                   <Image
                     source={meal.image}
@@ -379,14 +663,75 @@ export default function NutritionScreen() {
             ))}
           </ScrollView>
         </View>
+
+        <View style={styles.tipsSection}>
+  <View style={styles.tipsHeader}>
+    <View>
+      <Text style={styles.tipsTitle}>Nutrition Tips</Text>
+      <Text style={styles.tipsSubtitle}>
+        Small tips for a healthier lifestyle
+      </Text>
+    </View>
+  </View>
+
+  <ScrollView
+    ref={tipsScrollRef}
+    horizontal
+    pagingEnabled
+    showsHorizontalScrollIndicator={false}
+    scrollEventThrottle={16}
+    onMomentumScrollEnd={handleTipSwipe}
+    decelerationRate="fast"
+    contentContainerStyle={styles.tipsScrollContent}
+  >
+    {nutritionTips.map((tip, index) => (
+      <View key={index} style={styles.tipItemWrapper}>
+        <View style={styles.tipCard}>
+          <Text style={styles.tipNumber}>
+            TIP 0{index + 1} / 04
+          </Text>
+
+          <Text style={styles.tipCardTitle}>
+            {tip.title}
+          </Text>
+
+          <Text style={styles.tipDescription}>
+            {tip.description}
+          </Text>
+
+          <View style={styles.tipDivider} />
+
+          <Text style={styles.tipExamples}>
+            {tip.examples}
+          </Text>
+        </View>
+
+        <Image
+          source={tip.image}
+          style={styles.tipImage}
+          resizeMode="contain"
+          pointerEvents="none"
+        />
+      </View>
+    ))}
+  </ScrollView>
+
+  <View style={styles.tipPagination}>
+    {nutritionTips.map((_, index) => (
+      <View
+        key={index}
+        style={[
+          styles.tipDot,
+          tipIndex === index && styles.activeTipDot,
+        ]}
+      />
+    ))}
+  </View>
+</View>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-// --------------------------------------------------
-// STYLES
-// --------------------------------------------------
 
 const styles = StyleSheet.create({
   container: {
@@ -400,13 +745,11 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
   },
 
-  // HEADER
-
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 22,
+    marginBottom: 18,
   },
 
   headerSubtitle: {
@@ -422,22 +765,146 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
   },
 
-  calendarButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+  headerDateSelector: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
     backgroundColor: Colors.light.surface,
+    borderRadius: 15,
+    paddingHorizontal: 4,
+    paddingVertical: 5,
+  },
+
+  headerDateArrow: {
+    width: 27,
+    height: 34,
     alignItems: "center",
     justifyContent: "center",
   },
 
-  // SUMMARY CARD
+  disabledArrow: {
+    opacity: 0.45,
+  },
+
+  headerDateDisplay: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 5,
+  },
+
+  headerDateText: {
+    fontFamily: "Outfit_600SemiBold",
+    fontSize: 14,
+    color: Colors.light.text,
+  },
+
+  calendarContainer: {
+    marginBottom: 18,
+    padding: 14,
+    backgroundColor: Colors.light.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#E7E8FA",
+  },
+
+  calendarHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+
+  monthArrow: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: "#ECEEFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  monthTitle: {
+    fontFamily: "Outfit_600SemiBold",
+    fontSize: 16,
+    color: Colors.light.text,
+  },
+
+  weekDaysRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    marginBottom: 9,
+  },
+
+  weekDayText: {
+    width: "14.28%",
+    textAlign: "center",
+    fontFamily: "Outfit_500Medium",
+    fontSize: 11,
+    color: Colors.light.textSecondary,
+  },
+
+  calendarGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+
+  calendarDay: {
+    width: "14.28%",
+    height: 39,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
+  },
+
+  selectedCalendarDay: {
+    backgroundColor: Colors.light.primary,
+  },
+
+  currentCalendarDay: {
+    borderWidth: 1,
+    borderColor: Colors.light.primary,
+  },
+
+  calendarDayText: {
+    fontFamily: "Outfit_500Medium",
+    fontSize: 13,
+    color: Colors.light.text,
+  },
+
+  selectedCalendarDayText: {
+    color: "#FFFFFF",
+    fontFamily: "Outfit_700Bold",
+  },
+
+  currentCalendarDayText: {
+    color: Colors.light.primary,
+    fontFamily: "Outfit_700Bold",
+  },
+
+  futureCalendarDayText: {
+    color: "#C7C9D5",
+  },
+
+  closeCalendarButton: {
+    alignSelf: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    marginTop: 10,
+  },
+
+  closeCalendarText: {
+    fontFamily: "Outfit_600SemiBold",
+    fontSize: 13,
+    color: Colors.light.primary,
+  },
 
   summaryCard: {
     backgroundColor: Colors.light.surface,
-    borderRadius: 24,
-    padding: 20,
-    marginBottom: 28,
+    borderRadius: 10,
+    borderTopRightRadius: 90,
+    padding: 18,
+    marginBottom: 24,
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.05,
@@ -448,8 +915,7 @@ const styles = StyleSheet.create({
   summaryHeader: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 22,
+    marginBottom: 7,
   },
 
   summaryTitleContainer: {
@@ -473,133 +939,105 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
   },
 
-  todayText: {
+  historyDescription: {
     ...Typography.caption,
     color: Colors.light.textSecondary,
+    lineHeight: 18,
+    marginBottom: 14,
   },
 
-  calorieRow: {
+  calorieSummary: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 18,
   },
 
-  consumedLabel: {
-    ...Typography.caption,
+  calorieIcon: {
+    width: 37,
+    height: 37,
+    borderRadius: 12,
+    backgroundColor: "#FFF0F5",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 9,
+  },
+
+  calorieDetails: {
+    flex: 1,
+  },
+
+  nutrientLabel: {
+    fontFamily: "Outfit_600SemiBold",
+    fontSize: 15,
+    color: Colors.light.text,
+  },
+
+  calorieSubtext: {
+    fontFamily: "Outfit_400Regular",
+    fontSize: 11,
     color: Colors.light.textSecondary,
-    marginBottom: 3,
+    marginTop: 2,
   },
 
-  consumedValueRow: {
+  nutrientValues: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
+    gap: 12,
+  },
+
+  valueColumn: {
+    alignItems: "flex-end",
+    minWidth: 67,
+  },
+
+  valueHeading: {
+    fontFamily: "Outfit_500Medium",
+    fontSize: 11,
+    color: Colors.light.textSecondary,
+    marginBottom: 4,
   },
 
   consumedValue: {
-    ...Typography.heading,
-    fontSize: 34,
-    color: Colors.light.text,
-  },
-
-  kcalText: {
-    ...Typography.body,
-    fontSize: 13,
-    color: Colors.light.textSecondary,
-    marginLeft: 5,
-  },
-
-  targetContainer: {
-    alignItems: "flex-end",
-  },
-
-  targetLabel: {
-    ...Typography.caption,
-    color: Colors.light.textSecondary,
-    marginBottom: 3,
-  },
-
-  targetValue: {
-    ...Typography.title,
-    fontSize: 20,
-    color: Colors.light.text,
-  },
-
-  targetKcal: {
-    ...Typography.caption,
-    color: Colors.light.textSecondary,
-  },
-
-  progressBackground: {
-    height: 9,
-    borderRadius: 10,
-    backgroundColor: Colors.light.primaryLight,
-    overflow: "hidden",
-  },
-
-  progressFill: {
-    width: "21%",
-    height: "100%",
-    borderRadius: 10,
-    backgroundColor: Colors.light.primary,
-  },
-
-  remainingRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 12,
-  },
-
-  remainingLabel: {
-    ...Typography.body,
-    fontSize: 13,
-    color: Colors.light.textSecondary,
-  },
-
-  remainingValue: {
-    ...Typography.body,
-    fontSize: 13,
     fontFamily: "Outfit_700Bold",
-    color: Colors.light.primary,
+    fontSize: 15,
+    color: CONSUMED_COLOR,
   },
 
-  macroDivider: {
+  goalValue: {
+    fontFamily: "Outfit_700Bold",
+    fontSize: 15,
+    color: GOAL_COLOR,
+  },
+
+  summaryDivider: {
     height: 1,
     backgroundColor: Colors.light.border,
-    marginVertical: 17,
+    marginVertical: 13,
   },
 
-  macroContainer: {
+  rowDivider: {
+    height: 1,
+    backgroundColor: "#F0F0F5",
+    marginVertical: 11,
+  },
+
+  nutrientRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-  },
-
-  macroItem: {
-    flexDirection: "row",
     alignItems: "center",
   },
 
-  macroDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 6,
+  nutrientNameContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
   },
 
-  macroLabel: {
-    ...Typography.caption,
-    color: Colors.light.textSecondary,
-    marginRight: 5,
+  nutrientDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    marginRight: 9,
   },
-
-  macroValue: {
-    ...Typography.body,
-    fontSize: 13,
-    fontFamily: "Outfit_600SemiBold",
-    color: Colors.light.text,
-  },
-
-  // MEALS SECTION
 
   mealSection: {
     marginTop: 2,
@@ -646,8 +1084,6 @@ const styles = StyleSheet.create({
     paddingRight: 15,
     alignItems: "stretch",
   },
-
-  // MEAL CARD
 
   mealShadow: {
     width: 150,
@@ -705,7 +1141,7 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_600SemiBold",
     fontSize: 25,
     color: "#FFFFFF",
-    marginTop:5,
+    marginTop: 5,
   },
 
   itemsContainer: {
@@ -770,5 +1206,119 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 6,
+  },
+
+  tipsSection: {
+    marginTop: 5,
+    marginBottom: 20,
+  },
+
+  tipsHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+
+  tipsTitle: {
+    ...Typography.title,
+    fontSize: 21,
+    color: Colors.light.text,
+  },
+
+  tipsSubtitle: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
+    marginTop: 3,
+  },
+
+  tipsScrollContent: {
+    paddingTop: 25,
+    paddingRight: 0,
+  },
+  
+  tipItemWrapper: {
+    width: TIP_CARD_WIDTH,
+    position: "relative",
+    overflow: "visible",
+    paddingRight: 0,
+  },
+  
+  tipCard: {
+    width: TIP_CARD_WIDTH,
+    minHeight: 205,
+    padding: 19,
+    paddingTop: 17,
+    borderRadius: 10,
+    borderTopRightRadius: 50,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E7E8F0",
+    justifyContent: "center",
+  },
+  
+  tipImage: {
+    position: "absolute",
+    top: -40,
+    right: 20,
+    width: 125,
+    height: 125,
+    zIndex: 10,
+    elevation: 12,
+  },
+  
+  tipNumber: {
+    fontFamily: "Outfit_700Bold",
+    fontSize: 11,
+    color: "#4A55D6",
+    letterSpacing: 1,
+    marginBottom: 17,
+  },
+  
+  tipCardTitle: {
+    fontFamily: "Outfit_700Bold",
+    fontSize: 21,
+    color: "#252B62",
+    marginBottom: 7,
+    width: "75%",
+  },
+  
+  tipDescription: {
+    fontFamily: "Outfit_400Regular",
+    fontSize: 13,
+    lineHeight: 20,
+    color: "#526B89",
+  },
+  
+  tipDivider: {
+    height: 1,
+    backgroundColor: "#E7E8F0",
+    marginVertical: 12,
+  },
+  
+  tipExamples: {
+    fontFamily: "Outfit_600SemiBold",
+    fontSize: 12,
+    color: "#4A55D6",
+  },
+
+  tipPagination: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 13,
+    gap: 6,
+  },
+
+  tipDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 5,
+    backgroundColor: "#CDD1E8",
+  },
+
+  activeTipDot: {
+    width: 22,
+    backgroundColor: "#4A55D6",
   },
 });

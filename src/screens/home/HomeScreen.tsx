@@ -33,6 +33,12 @@ import { Spacing, Radius } from "../../theme/spacing";
 import { Typography } from "../../theme/typography";
 import GlassCard from "../../components/cards/GlassCard";
 
+import {
+  calculateBMI,
+  getBMICategory,
+  calculateBodyFat,
+} from "../../utils/bodyCalculator";
+
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../../services/firebase/firebaseConfig";
 
@@ -45,7 +51,7 @@ interface NutritionGoals {
   protein: number;
   carbs: number;
   fat: number;
-  dailyWater?: number;
+  dailyWater: number;
 }
 
 interface PersonalDetails {
@@ -53,7 +59,6 @@ interface PersonalDetails {
   height: number;
   currentWeight: number;
   gender: "Male" | "Female" | "Other";
-  activityLevel: string;
 }
 
 interface QuickAction {
@@ -116,73 +121,31 @@ const CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const WAVE_HEIGHT = 12;
 const WATER_TOP_COLOR = "#6F86EE";
 
-function calculateBMI(weight: number, height: number) {
-  if (weight <= 0 || height <= 0) return null;
-
-  const heightInMeters = height / 100;
-
-  return Number(
-    (weight / (heightInMeters * heightInMeters)).toFixed(1)
-  );
-}
-
-function getBMICategory(bmi: number) {
-  if (bmi < 18.5) {
-    return { label: "Underweight", color: "#E49A43" };
-  }
-
-  if (bmi < 25) {
-    return { label: "Normal", color: "#35A77A" };
-  }
-
-  if (bmi < 30) {
-    return { label: "Overweight", color: "#E49A43" };
-  }
-
-  return { label: "Obese", color: "#E05C68" };
-}
-
-function calculateBodyFat(
-  bmi: number,
-  age: number,
-  gender: string
-): number | null {
-  if (age < 18 || age > 100) return null;
-
-  if (gender !== "Male" && gender !== "Female") {
-    return null;
-  }
-
-  const sex = gender === "Male" ? 1 : 0;
-
-  const bodyFat = 1.2 * bmi + 0.23 * age - 10.8 * sex - 5.4;
-
-  if (bodyFat < 0 || bodyFat > 75) return null;
-
-  return Number(bodyFat.toFixed(1));
-}
-
-function calculateDailyWater(weight: number, activityLevel: string) {
-  if (weight <= 0) return 0;
-
-  const baseWater = weight * 35;
-
-  const activityExtra: Record<string, number> = {
-    Sedentary: 0,
-    "Lightly Active": 0,
-    "Moderately Active": 500,
-    "Very Active": 1000,
-    "Extremely Active": 1000,
-  };
-
-  return Math.round(baseWater + (activityExtra[activityLevel] || 0));
-}
-
 function formatTime(date: Date) {
   return date.toLocaleTimeString([], {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+// BMI category colors are UI-related, so they remain in HomeScreen.
+function getBMICategoryColor(category: string) {
+  switch (category) {
+    case "Underweight":
+      return "#E49A43";
+
+    case "Normal Weight":
+      return "#35A77A";
+
+    case "Overweight":
+      return "#E49A43";
+
+    case "Obese":
+      return "#E05C68";
+
+    default:
+      return "#8A8FA8";
+  }
 }
 
 function WaterBottle({ progress }: { progress: number }) {
@@ -276,6 +239,7 @@ export default function HomeScreen() {
   const [consumedWater, setConsumedWater] = useState(0);
   const [lastDrink, setLastDrink] = useState<Date | null>(null);
 
+  // Load user data from Firestore
   useEffect(() => {
     if (!user) {
       setLoadingGoals(false);
@@ -312,7 +276,6 @@ export default function HomeScreen() {
               currentWeight:
                 Number(details.currentWeight ?? details.weight) || 0,
               gender: details.gender,
-              activityLevel: details.activityLevel || "Sedentary",
             });
           } else {
             setPersonalDetails(null);
@@ -335,6 +298,7 @@ export default function HomeScreen() {
     return unsubscribe;
   }, [user?.uid]);
 
+  // Nutrition goals
   const calorieGoal = nutritionGoals?.dailyCalories || 0;
 
   const calorieProgress =
@@ -342,30 +306,37 @@ export default function HomeScreen() {
       ? Math.min(Math.max(consumedCalories / calorieGoal, 0), 1)
       : 0;
 
-  const remainingCalories = Math.max(calorieGoal - consumedCalories, 0);
+  const remainingCalories = Math.max(
+    calorieGoal - consumedCalories,
+    0
+  );
 
-  const waterGoal = useMemo(() => {
-    if (nutritionGoals?.dailyWater && nutritionGoals.dailyWater > 0) {
-      return nutritionGoals.dailyWater;
-    }
-
-    if (!personalDetails) return 0;
-
-    return calculateDailyWater(
-      personalDetails.currentWeight,
-      personalDetails.activityLevel
-    );
-  }, [nutritionGoals, personalDetails]);
+  // Water goal comes directly from Nutrition Calculator.
+  const waterGoal = nutritionGoals?.dailyWater || 0;
 
   const waterProgress =
-    waterGoal > 0 ? Math.min(consumedWater / waterGoal, 1) : 0;
+    waterGoal > 0
+      ? Math.min(consumedWater / waterGoal, 1)
+      : 0;
 
-  const waterRemaining = Math.max(waterGoal - consumedWater, 0);
+  const waterRemaining = Math.max(
+    waterGoal - consumedWater,
+    0
+  );
 
-  const goalReached = waterGoal > 0 && waterRemaining === 0;
+  const goalReached =
+    waterGoal > 0 && waterRemaining === 0;
 
+  // BMI calculation comes from bodyCalculator.ts
   const bmi = useMemo(() => {
     if (!personalDetails) return null;
+
+    if (
+      personalDetails.currentWeight <= 0 ||
+      personalDetails.height <= 0
+    ) {
+      return null;
+    }
 
     return calculateBMI(
       personalDetails.currentWeight,
@@ -373,10 +344,26 @@ export default function HomeScreen() {
     );
   }, [personalDetails]);
 
-  const bmiCategory = bmi !== null ? getBMICategory(bmi) : null;
+  // BMI category comes from bodyCalculator.ts
+  const bmiCategory =
+    bmi !== null ? getBMICategory(bmi) : null;
 
+  // BMI category color is handled by HomeScreen UI.
+  const bmiCategoryColor =
+    bmiCategory !== null
+      ? getBMICategoryColor(bmiCategory)
+      : "#8A8FA8";
+
+  // Body fat calculation comes from bodyCalculator.ts
   const bodyFat = useMemo(() => {
     if (bmi === null || !personalDetails) {
+      return null;
+    }
+
+    if (
+      personalDetails.age < 18 ||
+      personalDetails.age > 100
+    ) {
       return null;
     }
 
@@ -404,7 +391,10 @@ export default function HomeScreen() {
     color: string,
     trackColor: string
   ) => {
-    const progress = goal && goal > 0 ? Math.min(consumed / goal, 1) : 0;
+    const progress =
+      goal && goal > 0
+        ? Math.min(consumed / goal, 1)
+        : 0;
 
     return (
       <View style={styles.macroItem}>
@@ -428,12 +418,16 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.macroValueRow}>
-          <Text style={styles.macroConsumed}>{`${consumed}g`}</Text>
+          <Text style={styles.macroConsumed}>
+            {`${consumed}g`}
+          </Text>
 
           {goal !== undefined && (
             <>
               <Text style={styles.macroSlash}>/</Text>
-              <Text style={styles.macroGoal}>{goal}g</Text>
+              <Text style={styles.macroGoal}>
+                {goal}g
+              </Text>
             </>
           )}
         </View>
@@ -447,7 +441,9 @@ export default function HomeScreen() {
   };
 
   const removeWater = () => {
-    setConsumedWater((previous) => Math.max(previous - 100, 0));
+    setConsumedWater((previous) =>
+      Math.max(previous - 100, 0)
+    );
   };
 
   return (
@@ -461,22 +457,33 @@ export default function HomeScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.greeting}>{getGreeting()}</Text>
-            <Text style={styles.userName}>{userName}</Text>
+            <Text style={styles.greeting}>
+              {getGreeting()}
+            </Text>
+
+            <Text style={styles.userName}>
+              {userName}
+            </Text>
+
             <Text style={styles.headerSubtitle}>
               Let's take care of your body today.
             </Text>
           </View>
 
           <Pressable style={styles.profileButton}>
-            <UserRound size={23} color={Colors.light.primary} />
+            <UserRound
+              size={23}
+              color={Colors.light.primary}
+            />
           </Pressable>
         </View>
 
         {/* Daily Nutrition */}
         <GlassCard style={styles.nutritionCard}>
           <View style={styles.nutritionHeader}>
-            <Text style={styles.nutritionTitle}>Daily Nutrition</Text>
+            <Text style={styles.nutritionTitle}>
+              Daily Nutrition
+            </Text>
           </View>
 
           <View style={styles.nutritionMain}>
@@ -485,7 +492,9 @@ export default function HomeScreen() {
                 <View style={styles.eatenIndicator} />
 
                 <View>
-                  <Text style={styles.calorieLabel}>Eaten</Text>
+                  <Text style={styles.calorieLabel}>
+                    Eaten
+                  </Text>
 
                   <View style={styles.calorieValueRow}>
                     <Image
@@ -502,7 +511,9 @@ export default function HomeScreen() {
                         : consumedCalories.toLocaleString()}
                     </Text>
 
-                    <Text style={styles.calorieUnit}>kcal</Text>
+                    <Text style={styles.calorieUnit}>
+                      kcal
+                    </Text>
                   </View>
                 </View>
               </View>
@@ -511,7 +522,9 @@ export default function HomeScreen() {
                 <View style={styles.goalIndicator} />
 
                 <View>
-                  <Text style={styles.calorieLabel}>Daily Goal</Text>
+                  <Text style={styles.calorieLabel}>
+                    Daily Goal
+                  </Text>
 
                   <View style={styles.calorieValueRow}>
                     <Image
@@ -528,14 +541,19 @@ export default function HomeScreen() {
                         : calorieGoal.toLocaleString()}
                     </Text>
 
-                    <Text style={styles.calorieUnit}>kcal</Text>
+                    <Text style={styles.calorieUnit}>
+                      kcal
+                    </Text>
                   </View>
                 </View>
               </View>
             </View>
 
             <View style={styles.ringContainer}>
-              <Svg width={RING_SIZE} height={RING_SIZE}>
+              <Svg
+                width={RING_SIZE}
+                height={RING_SIZE}
+              >
                 <Circle
                   cx={RING_SIZE / 2}
                   cy={RING_SIZE / 2}
@@ -555,7 +573,8 @@ export default function HomeScreen() {
                   fill="none"
                   strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
                   strokeDashoffset={
-                    CIRCUMFERENCE - CIRCUMFERENCE * calorieProgress
+                    CIRCUMFERENCE -
+                    CIRCUMFERENCE * calorieProgress
                   }
                   rotation="-90"
                   origin={`${RING_SIZE / 2}, ${RING_SIZE / 2}`}
@@ -569,7 +588,9 @@ export default function HomeScreen() {
                     : remainingCalories.toLocaleString()}
                 </Text>
 
-                <Text style={styles.ringLabel}>kcal left</Text>
+                <Text style={styles.ringLabel}>
+                  kcal left
+                </Text>
               </View>
             </View>
           </View>
@@ -606,8 +627,13 @@ export default function HomeScreen() {
         {/* Quick Actions */}
         <View style={styles.sectionHeader}>
           <View>
-            <Text style={styles.sectionTitle}>Quick Actions</Text>
-            <Text style={styles.sectionSubtitle}>Explore FitLife</Text>
+            <Text style={styles.sectionTitle}>
+              Quick Actions
+            </Text>
+
+            <Text style={styles.sectionSubtitle}>
+              Explore FitLife
+            </Text>
           </View>
         </View>
 
@@ -642,7 +668,10 @@ export default function HomeScreen() {
                   />
 
                   <View>
-                    <Text style={styles.actionTitle}>{item.title}</Text>
+                    <Text style={styles.actionTitle}>
+                      {item.title}
+                    </Text>
+
                     <Text style={styles.actionSubtitle}>
                       {item.subtitle}
                     </Text>
@@ -669,11 +698,19 @@ export default function HomeScreen() {
 
         {/* Water */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Water</Text>
+          <Text style={styles.sectionTitle}>
+            Water
+          </Text>
 
           <View style={styles.linkRow}>
-            <Droplets size={17} color="#536FE0" />
-            <Text style={styles.linkText}>Today</Text>
+            <Droplets
+              size={17}
+              color="#536FE0"
+            />
+
+            <Text style={styles.linkText}>
+              Today
+            </Text>
           </View>
         </View>
 
@@ -685,7 +722,9 @@ export default function HomeScreen() {
                   {consumedWater.toLocaleString()}
                 </Text>
 
-                <Text style={styles.waterAmountUnit}>ml</Text>
+                <Text style={styles.waterAmountUnit}>
+                  ml
+                </Text>
               </View>
 
               <Text style={styles.waterGoalText}>
@@ -698,7 +737,10 @@ export default function HomeScreen() {
               <View style={styles.waterDivider} />
 
               <View style={styles.waterStatusRow}>
-                <Clock size={17} color="#8A8FA8" />
+                <Clock
+                  size={17}
+                  color="#8A8FA8"
+                />
 
                 <Text style={styles.waterStatusText}>
                   {lastDrink
@@ -710,7 +752,11 @@ export default function HomeScreen() {
               <View style={styles.waterStatusRow}>
                 <Bell
                   size={17}
-                  color={goalReached ? "#35A77A" : "#E5386D"}
+                  color={
+                    goalReached
+                      ? "#35A77A"
+                      : "#E5386D"
+                  }
                 />
 
                 <Text
@@ -738,7 +784,11 @@ export default function HomeScreen() {
                   pressed && styles.pressed,
                 ]}
               >
-                <Plus size={20} color="#4A55D6" strokeWidth={2.6} />
+                <Plus
+                  size={20}
+                  color="#4A55D6"
+                  strokeWidth={2.6}
+                />
               </Pressable>
 
               <Pressable
@@ -750,7 +800,11 @@ export default function HomeScreen() {
                   pressed && styles.pressed,
                 ]}
               >
-                <Minus size={20} color="#4A55D6" strokeWidth={2.6} />
+                <Minus
+                  size={20}
+                  color="#4A55D6"
+                  strokeWidth={2.6}
+                />
               </Pressable>
             </View>
 
@@ -762,14 +816,17 @@ export default function HomeScreen() {
 
         {/* Body Measurement */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Body measurement</Text>
+          <Text style={styles.sectionTitle}>
+            Body measurement
+          </Text>
         </View>
 
-        {/* Avatar is outside GlassCard so it can extend beyond the card */}
         <View style={styles.measurementWrapper}>
           <GlassCard style={styles.measurementCard}>
             <View>
-              <Text style={styles.measurementLabel}>Weight</Text>
+              <Text style={styles.measurementLabel}>
+                Weight
+              </Text>
 
               <View style={styles.weightValueRow}>
                 <Text style={styles.weightValue}>
@@ -778,46 +835,73 @@ export default function HomeScreen() {
                     : personalDetails?.currentWeight ?? "--"}
                 </Text>
 
-                <Text style={styles.weightUnit}>kg</Text>
+                <Text style={styles.weightUnit}>
+                  kg
+                </Text>
               </View>
             </View>
 
             <View style={styles.measurementDivider} />
 
             <View style={styles.measurementStats}>
-              <View style={[styles.measurementStat, styles.statStart]}>
+              <View
+                style={[
+                  styles.measurementStat,
+                  styles.statStart,
+                ]}
+              >
                 <Text style={styles.statValue}>
                   {personalDetails?.height
                     ? personalDetails.height
                     : "--"}
-                  <Text style={styles.statUnit}> cm</Text>
+                  <Text style={styles.statUnit}>
+                    {" "}cm
+                  </Text>
                 </Text>
 
-                <Text style={styles.statLabel}>Height</Text>
+                <Text style={styles.statLabel}>
+                  Height
+                </Text>
               </View>
 
-              <View style={[styles.measurementStat, styles.statMiddle]}>
+              <View
+                style={[
+                  styles.measurementStat,
+                  styles.statMiddle,
+                ]}
+              >
                 <Text style={styles.statValue}>
                   {bmi !== null ? bmi : "--"}
-                  <Text style={styles.statUnit}> BMI</Text>
+                  <Text style={styles.statUnit}>
+                    {" "}BMI
+                  </Text>
                 </Text>
 
                 <Text
                   style={[
                     styles.statLabel,
-                    bmiCategory && { color: bmiCategory.color },
+                    { color: bmiCategoryColor },
                   ]}
                 >
-                  {bmiCategory ? bmiCategory.label : "BMI"}
+                  {bmiCategory || "BMI"}
                 </Text>
               </View>
 
-              <View style={[styles.measurementStat, styles.statEnd]}>
+              <View
+                style={[
+                  styles.measurementStat,
+                  styles.statEnd,
+                ]}
+              >
                 <Text style={styles.statValue}>
-                  {bodyFat !== null ? `${bodyFat}%` : "--"}
+                  {bodyFat !== null
+                    ? `${bodyFat}%`
+                    : "--"}
                 </Text>
 
-                <Text style={styles.statLabel}>Body fat (est.)</Text>
+                <Text style={styles.statLabel}>
+                  Body fat (est.)
+                </Text>
               </View>
             </View>
           </GlassCard>

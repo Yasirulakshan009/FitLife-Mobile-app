@@ -1,4 +1,3 @@
-
 export type Gender = "Male" | "Female" | "Other";
 
 export type ActivityLevel =
@@ -50,9 +49,9 @@ const activityFactors: Record<ActivityLevel, number> = {
 const activityProteinFactors: Record<ActivityLevel, number> = {
   Sedentary: 0.8,
   "Lightly Active": 1.0,
-  "Moderately Active": 1.2,
-  "Very Active": 1.4,
-  "Extremely Active": 1.6,
+  "Moderately Active": 1.4,
+  "Very Active": 1.6,
+  "Extremely Active": 1.8,
 };
 
 export function calculateNutritionGoals({
@@ -63,7 +62,6 @@ export function calculateNutritionGoals({
   activity,
   goal,
 }: NutritionInput): NutritionGoals {
-
   // 1. Calculate BMR using Mifflin-St Jeor equation
   let genderAdjustment = 0;
 
@@ -75,11 +73,7 @@ export function calculateNutritionGoals({
     genderAdjustment = -78;
   }
 
-  const bmr =
-    10 * weight +
-    6.25 * height -
-    5 * age +
-    genderAdjustment;
+  const bmr = 10 * weight + 6.25 * height - 5 * age + genderAdjustment;
 
   // 2. Calculate TDEE
   const activityFactor = activityFactors[activity];
@@ -90,52 +84,53 @@ export function calculateNutritionGoals({
 
   if (goal === "Lose Weight") {
     calorieAdjustment = -(tdee * 0.15);
-  } else if (
-    goal === "Gain Weight" ||
-    goal === "Build Muscle"
-  ) {
+  } else if (goal === "Gain Weight" || goal === "Build Muscle") {
     calorieAdjustment = tdee * 0.08;
   }
 
-  const dailyCalories = Math.round(
-    tdee + calorieAdjustment
-  );
+  const dailyCalories = Math.round(tdee + calorieAdjustment);
 
   // 4. Calculate protein
   let proteinFactor = activityProteinFactors[activity];
 
-  if (goal === "Lose Weight" || goal === "Gain Weight") {
-    proteinFactor = Math.max(proteinFactor, 1.2);
-  } else if (goal === "Build Muscle") {
+  if (goal === "Lose Weight") {
+    proteinFactor = Math.max(proteinFactor, 1.4);
+  } else if (goal === "Gain Weight") {
     proteinFactor = Math.max(proteinFactor, 1.6);
+  } else if (goal === "Build Muscle") {
+    proteinFactor = Math.max(proteinFactor, 1.8);
+  } else if (goal === "Maintain Weight") {
+    proteinFactor = Math.max(proteinFactor, 1.2);
+  } else if (goal === "Improve General Health") {
+    proteinFactor = Math.max(proteinFactor, 1.0);
   }
 
   const protein = Math.round(weight * proteinFactor);
 
   // 5. Calculate fat (30% of daily calories)
-  const fat = Math.round(
-    (dailyCalories * 0.30) / 9
-  );
+  const fat = Math.round((dailyCalories * 0.3) / 9);
 
   // 6. Calculate carbohydrates from remaining calories
-  const remainingCalories =
-    dailyCalories -
-    protein * 4 -
-    fat * 9;
+  const remainingCalories = dailyCalories - protein * 4 - fat * 9;
 
-  const carbs = Math.max(
-    0,
-    Math.round(remainingCalories / 4)
-  );
+  const carbs = Math.max(0, Math.round(remainingCalories / 4));
 
-  // 7. Calculate estimated base daily water goal
-  const baseWater = Math.round(weight * 35);
+ // 7. Calculate daily water goal
 
-  // Activity and supplement extras will be handled
-  // separately in the Nutrition screen
-  const extraWater = 0;
+const baseWater = Math.round(weight * 35);
 
-  const dailyWater = baseWater;
+// Additional water based on activity level
+const waterActivityExtras: Record<ActivityLevel, number> = {
+  Sedentary: 0,
+  "Lightly Active": 250,
+  "Moderately Active": 500,
+  "Very Active": 750,
+  "Extremely Active": 1000,
+};
+
+const extraWater = waterActivityExtras[activity];
+
+const dailyWater = baseWater + extraWater;
 
   return {
     bmr: Math.round(bmr),

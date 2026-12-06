@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   View,
@@ -14,11 +13,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { ChevronRight, UserRound } from "lucide-react-native";
 
-import {
-  doc,
-  setDoc,
-  serverTimestamp,
-} from "firebase/firestore";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 
 import { auth, db } from "../../services/firebase/firebaseConfig";
 
@@ -34,7 +29,6 @@ import OptionButton from "../../components/buttons/OptionButton";
 
 import { Typography } from "../../theme/typography";
 import { Colors } from "../../theme/colors";
-
 
 const activityOptions = [
   {
@@ -103,10 +97,7 @@ export default function PersonalSetupScreen() {
       !weight.trim() ||
       !targetWeight.trim()
     ) {
-      Alert.alert(
-        "Missing Details",
-        "Please complete all personal details."
-      );
+      Alert.alert("Missing Details", "Please complete all personal details.");
       return;
     }
 
@@ -121,10 +112,7 @@ export default function PersonalSetupScreen() {
       !Number.isFinite(weightValue) ||
       !Number.isFinite(targetWeightValue)
     ) {
-      Alert.alert(
-        "Invalid Details",
-        "Please enter valid numbers."
-      );
+      Alert.alert("Invalid Details", "Please enter valid numbers.");
       return;
     }
 
@@ -148,10 +136,7 @@ export default function PersonalSetupScreen() {
     const currentUser = auth.currentUser;
 
     if (!currentUser) {
-      Alert.alert(
-        "Authentication Error",
-        "Please log in again to continue."
-      );
+      Alert.alert("Authentication Error", "Please log in again to continue.");
       return;
     }
 
@@ -167,10 +152,7 @@ export default function PersonalSetupScreen() {
         goal: goal as FitnessGoal,
       });
 
-      if (
-        nutritionGoals.dailyCalories <= 0 ||
-        nutritionGoals.carbs < 0
-      ) {
+      if (nutritionGoals.dailyCalories <= 0 || nutritionGoals.carbs < 0) {
         Alert.alert(
           "Calculation Error",
           "We could not calculate suitable nutrition targets from these details."
@@ -199,6 +181,9 @@ export default function PersonalSetupScreen() {
           proteinFactor: nutritionGoals.proteinFactor,
           carbs: nutritionGoals.carbs,
           fat: nutritionGoals.fat,
+          dailyWater: nutritionGoals.dailyWater,
+          baseWater: nutritionGoals.baseWater,
+          extraWater: nutritionGoals.extraWater,
         },
 
         calculationMethod: "Mifflin-St Jeor",
@@ -207,17 +192,14 @@ export default function PersonalSetupScreen() {
         updatedAt: serverTimestamp(),
       };
 
-      await setDoc(
-        doc(db, "users", currentUser.uid),
-        userData,
-        { merge: true }
-      );
+      await setDoc(doc(db, "users", currentUser.uid), userData, {
+        merge: true,
+      });
 
       Alert.alert(
         "Setup Completed!",
-        `Your daily nutrition goals are ready.\n\nCalories: ${nutritionGoals.dailyCalories} kcal\nProtein: ${nutritionGoals.protein} g\nCarbs: ${nutritionGoals.carbs} g\nFat: ${nutritionGoals.fat} g`
+        `Your daily nutrition goals are ready.\n\nCalories: ${nutritionGoals.dailyCalories} kcal\nProtein: ${nutritionGoals.protein} g\nCarbs: ${nutritionGoals.carbs} g\nFat: ${nutritionGoals.fat} g\nWater: ${(nutritionGoals.dailyWater / 1000).toFixed(1)} L`
       );
-
     } catch (error) {
       console.error("Personal setup error:", error);
 
@@ -243,24 +225,18 @@ export default function PersonalSetupScreen() {
             <UserRound size={25} color="#4A55D6" />
           </View>
 
-          <Text style={styles.stepText}>
-            PERSONAL SETUP
-          </Text>
+          <Text style={styles.stepText}>PERSONAL SETUP</Text>
 
-          <Text style={styles.title}>
-            Let's get to{"\n"}know your body.
-          </Text>
+          <Text style={styles.title}>Let's get to{"\n"}know your body.</Text>
 
           <Text style={styles.subtitle}>
-            Tell us about your body, daily lifestyle and
-            personal goals to calculate your nutrition targets.
+            Tell us about your body, daily lifestyle and personal goals to
+            calculate your nutrition targets.
           </Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Basic Information
-          </Text>
+          <Text style={styles.sectionTitle}>Basic Information</Text>
 
           <NumberInput
             label="Age"
@@ -309,13 +285,11 @@ export default function PersonalSetupScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Your Daily Activity
-          </Text>
+          <Text style={styles.sectionTitle}>Your Daily Activity</Text>
 
           <Text style={styles.sectionDescription}>
-            Choose the option that best describes your usual
-            daily lifestyle, including work and exercise.
+            Choose the option that best describes your usual daily lifestyle,
+            including work and exercise.
           </Text>
 
           <View style={styles.optionColumn}>
@@ -332,9 +306,7 @@ export default function PersonalSetupScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Your Main Goal
-          </Text>
+          <Text style={styles.sectionTitle}>Your Main Goal</Text>
 
           <Text style={styles.sectionDescription}>
             What would you like to achieve?
@@ -370,9 +342,7 @@ export default function PersonalSetupScreen() {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
-                <Text style={styles.continueText}>
-                  Calculate My Goals
-                </Text>
+                <Text style={styles.continueText}>Calculate My Goals</Text>
 
                 <ChevronRight size={22} color="#FFFFFF" />
               </>
@@ -381,8 +351,8 @@ export default function PersonalSetupScreen() {
         </Pressable>
 
         <Text style={styles.footerText}>
-          Your nutrition targets are estimates based on
-          your information. Individual requirements may vary.
+          Your nutrition targets are estimates based on your information.
+          Individual requirements may vary.
         </Text>
       </ScrollView>
     </View>
@@ -390,10 +360,10 @@ export default function PersonalSetupScreen() {
 }
 
 const styles = StyleSheet.create({
-container: {
+  container: {
     flex: 1,
     backgroundColor: Colors.light.background,
-},
+  },
 
   background: {
     position: "absolute",
@@ -417,7 +387,7 @@ container: {
     width: 52,
     height: 52,
     borderRadius: 17,
-    backgroundColor:Colors.light.surface,
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
     borderColor: "#D8D3F2",
     alignItems: "center",
@@ -452,7 +422,7 @@ container: {
   },
 
   section: {
-    backgroundColor:Colors.light.surface,
+    backgroundColor: Colors.light.surface,
     borderRadius: 23,
     borderWidth: 1,
     borderColor: "#E3DFF5",
