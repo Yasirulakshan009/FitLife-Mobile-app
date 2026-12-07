@@ -380,7 +380,7 @@ export default function NutritionScreen() {
       });
 
       setTipIndex(nextIndex);
-    }, 10000);
+    }, 6000);
 
     return () => clearTimeout(timer);
   }, [tipIndex]);

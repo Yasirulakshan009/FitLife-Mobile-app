@@ -1,69 +1,100 @@
-import React, { useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, Animated } from "react-native";
-import WelcomeScreen from "./WelcomeScreen";
+
+import React, { useEffect, useRef } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Animated,
+  ActivityIndicator,
+} from "react-native";
+
+import { useNavigation } from "@react-navigation/native";
+import { onAuthStateChanged } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+
+import { auth, db } from "../../services/firebase/firebaseConfig";
 
 export default function SplashScreen() {
-  const splashOpacity = useRef(new Animated.Value(1)).current;
-  const welcomeOpacity = useRef(new Animated.Value(0)).current;
-  const welcomeScale = useRef(new Animated.Value(1.04)).current;
+  const navigation = useNavigation<any>();
 
-  const [splashFinished, setSplashFinished] = useState(false);
+  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const logoScale = useRef(new Animated.Value(0.9)).current;
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      Animated.parallel([
-        Animated.timing(splashOpacity, {
-          toValue: 0,
-          duration: 900,
-          useNativeDriver: true,
-        }),
-        Animated.timing(welcomeOpacity, {
-          toValue: 1,
-          duration: 1200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(welcomeScale, {
-          toValue: 1,
-          duration: 1400,
-          useNativeDriver: true,
-        }),
-      ]).start(({ finished }) => {
-        if (finished) {
-          setSplashFinished(true);
-        }
-      });
-    }, 1800);
+    let isMounted = true;
 
-    return () => clearTimeout(timer);
-  }, []);
+    Animated.parallel([
+      Animated.timing(logoOpacity, {
+        toValue: 1,
+        duration: 1000,
+        useNativeDriver: true,
+      }),
+      Animated.spring(logoScale, {
+        toValue: 1,
+        friction: 6,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!isMounted) return;
+
+      try {
+        if (!user) {
+          navigation.replace("Welcome");
+          return;
+        }
+
+        const userRef = doc(db, "users", user.uid);
+        const userSnapshot = await getDoc(userRef);
+
+        if (!isMounted) return;
+
+        if (
+          userSnapshot.exists() &&
+          userSnapshot.data().onboardingCompleted === true
+        ) {
+          navigation.replace("Main");
+        } else {
+          navigation.replace("PersonalSetup");
+        }
+      } catch (error) {
+        console.log("Firebase profile loading error:", error);
+
+        if (isMounted) {
+          navigation.replace("Welcome");
+        }
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [navigation, logoOpacity, logoScale]);
 
   return (
     <View style={styles.container}>
       <Animated.View
         style={[
-          styles.welcome,
+          styles.logo,
           {
-            opacity: welcomeOpacity,
-            transform: [{ scale: welcomeScale }],
+            opacity: logoOpacity,
+            transform: [{ scale: logoScale }],
           },
         ]}
       >
-        <WelcomeScreen />
+        <Text style={styles.fit}>Fit</Text>
+        <Text style={styles.life}>Life</Text>
       </Animated.View>
 
-      {!splashFinished && (
-        <Animated.View
-          style={[
-            styles.splashOverlay,
-            { opacity: splashOpacity },
-          ]}
-        >
-          <View style={styles.logo}>
-            <Text style={styles.fit}>Fit</Text>
-            <Text style={styles.life}>Life</Text>
-          </View>
-        </Animated.View>
-      )}
+      <ActivityIndicator
+        size="small"
+        color="#4A55D6"
+        style={styles.loader}
+      />
+
+      <Text style={styles.loadingText}>Preparing your journey...</Text>
     </View>
   );
 }
@@ -72,22 +103,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#E6E8F2",
-  },
-
-  welcome: {
-    flex: 1,
-  },
-
-  splashOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#E6E8F2",
     justifyContent: "center",
     alignItems: "center",
-    zIndex: 10,
   },
 
   logo: {
@@ -105,5 +122,16 @@ const styles = StyleSheet.create({
     color: "#5F7CEA",
     fontSize: 58,
     fontWeight: "800",
+  },
+
+  loader: {
+    marginTop: 35,
+  },
+
+  loadingText: {
+    color: "#526B89",
+    fontSize: 14,
+    marginTop: 12,
+    fontWeight: "500",
   },
 });

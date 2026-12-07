@@ -1,10 +1,14 @@
-import React from "react";
+
+import React, { useEffect, useState } from "react";
+
 import {
   NavigationContainer,
   DefaultTheme,
 } from "@react-navigation/native";
 
 import RootNavigator from "./src/navigation/RootNavigator";
+
+import AppLoadingScreen from "./src/components/common/AppLoadingScreen";
 
 import { useFonts } from "expo-font";
 
@@ -15,6 +19,8 @@ import {
   Outfit_700Bold,
   Outfit_800ExtraBold,
 } from "@expo-google-fonts/outfit";
+
+import { preloadImages } from "./src/utils/preloadImages";
 
 const FitLifeTheme = {
   ...DefaultTheme,
@@ -37,8 +43,32 @@ export default function App() {
     Outfit_800ExtraBold,
   });
 
-  if (!fontsLoaded) {
-    return null;
+  const [imagesLoaded, setImagesLoaded] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    preloadImages()
+      .then(() => {
+        if (isMounted) {
+          setImagesLoaded(true);
+        }
+      })
+      .catch((error) => {
+        console.warn("Image preload error:", error);
+
+        if (isMounted) {
+          setImagesLoaded(true);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  if (!fontsLoaded || !imagesLoaded) {
+    return <AppLoadingScreen />;
   }
 
   return (
