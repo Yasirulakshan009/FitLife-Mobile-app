@@ -79,7 +79,7 @@ const meals: Meal[] = [
     gradient: ["#FF7E8B", "#FF9F85"],
     glow: "#FF8A8A",
     buttonColor: "#E85E6B",
-    image: require("../../assets/images/meals/breakfast.png"),
+    image: require("../../assets/images/meals/breakfast.webp"),
   },
   {
     id: "lunch",
@@ -88,7 +88,7 @@ const meals: Meal[] = [
     gradient: ["#4A55D6", "#7B97F2"],
     glow: "#4A91FF",
     buttonColor: "#3442B7",
-    image: require("../../assets/images/meals/lunch.png"),
+    image: require("../../assets/images/meals/lunch.webp"),
   },
   {
     id: "snacks",
@@ -97,7 +97,7 @@ const meals: Meal[] = [
     gradient: ["#FF8FB1", "#F5447C"],
     glow: "#FF5C8D",
     buttonColor: "#E93670",
-    image: require("../../assets/images/meals/snack.png"),
+    image: require("../../assets/images/meals/snack.webp"),
   },
   {
     id: "dinner",
@@ -106,7 +106,7 @@ const meals: Meal[] = [
     gradient: ["#6A62D6", "#3D3A9E"],
     glow: "#5B54C8",
     buttonColor: "#302B86",
-    image: require("../../assets/images/meals/dinner.png"),
+    image: require("../../assets/images/meals/dinner.webp"),
   },
 ];
 
@@ -130,28 +130,28 @@ const nutritionTips: NutritionTip[] = [
     description:
       "Include protein-rich foods in your daily meals to support muscle growth and recovery.",
     examples: "Eggs  •  Fish  •  Chicken  •  Milk",
-    image: require("../../assets/images/nutrition-tips/protein.png"),
+    image: require("../../assets/images/nutrition-tips/protein.webp"),
   },
   {
     title: "Build Balanced Meals",
     description:
       "Include carbohydrates, protein and healthy fats to maintain a balanced diet.",
     examples: "Rice  •  Eggs  •  Vegetables  •  Fish",
-    image: require("../../assets/images/nutrition-tips/balanced-meal.png"),
+    image: require("../../assets/images/nutrition-tips/balanced-meal.webp"),
   },
   {
     title: "Choose Healthy Calories",
     description:
       "Choose nutrient-rich foods to meet your daily calorie needs and support your fitness goals.",
     examples: "Nuts  •  Avocado  •  Milk  •  Peanut Butter",
-    image: require("../../assets/images/nutrition-tips/healthy-calories.png"),
+    image: require("../../assets/images/nutrition-tips/healthy-calories.webp"),
   },
   {
     title: "Eat More Fruits & Vegetables",
     description:
       "Fruits and vegetables provide important vitamins, minerals and fibre for good health.",
     examples: "Banana  •  Apple  •  Carrot  •  Green Vegetables",
-    image: require("../../assets/images/nutrition-tips/fruits-vegetables.png"),
+    image: require("../../assets/images/nutrition-tips/fruits-vegetables.webp"),
   },
 ];
 
@@ -214,7 +214,7 @@ function MealTransitionOverlay({
   });
 
   const heroOpacity = progress.interpolate({
-    inputRange: [0, 0.10, 0.4],
+    inputRange: [0, 0.1, 0.4],
     outputRange: [0, 0.45, 1],
     extrapolate: "clamp",
   });

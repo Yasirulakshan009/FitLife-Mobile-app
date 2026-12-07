@@ -42,9 +42,9 @@ import {
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../../services/firebase/firebaseConfig";
 
-const eatenImage = require("../../assets/images/nutrition/eaten.png");
-const goalImage = require("../../assets/images/nutrition/daily-goal.png");
-const bodyAvatarImage = require("../../assets/images/body-avatar-3d.png");
+const eatenImage = require("../../assets/images/nutrition/eaten.webp");
+const goalImage = require("../../assets/images/nutrition/daily-goal.webp");
+const bodyAvatarImage = require("../../assets/images/body-avatar-3d.webp");
 
 interface NutritionGoals {
   dailyCalories: number;
@@ -79,7 +79,7 @@ const quickActions: QuickAction[] = [
     secondColor: "#FF4F85",
     glow: "#FF5C8D",
     Icon: ScanLine,
-    image: require("../../assets/images/actions/food-scanner.png"),
+    image: require("../../assets/images/actions/food-scanner.webp"),
   },
   {
     title: "AI Meal Ideas",
@@ -88,7 +88,7 @@ const quickActions: QuickAction[] = [
     secondColor: "#7B97F2",
     glow: "#4A91FF",
     Icon: Sparkles,
-    image: require("../../assets/images/actions/ai-meal-ideas.png"),
+    image: require("../../assets/images/actions/ai-meal-ideas.webp"),
   },
   {
     title: "Food Diary",
@@ -97,7 +97,7 @@ const quickActions: QuickAction[] = [
     secondColor: "#FFAE8A",
     glow: "#FF8A8A",
     Icon: Utensils,
-    image: require("../../assets/images/actions/food-diary.png"),
+    image: require("../../assets/images/actions/food-diary.webp"),
   },
   {
     title: "3D Body Avatar",
@@ -106,7 +106,7 @@ const quickActions: QuickAction[] = [
     secondColor: "#3D3A9E",
     glow: "#5B54C8",
     Icon: PersonStanding,
-    image: require("../../assets/images/actions/body-avatar.png"),
+    image: require("../../assets/images/actions/body-avatar.webp"),
   },
 ];
 

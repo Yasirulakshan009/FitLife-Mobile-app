@@ -21,7 +21,7 @@ export default function WelcomeScreen() {
       <StatusBar barStyle="light-content" />
 
       <ImageBackground
-        source={require("../../assets/images/welcome-bg.png")}
+        source={require("../../assets/images/welcome-bg.jpg")}
         style={styles.background}
         resizeMode="cover"
       >

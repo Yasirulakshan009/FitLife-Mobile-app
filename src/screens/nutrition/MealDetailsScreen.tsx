@@ -48,19 +48,19 @@ const BLUE = "#5F7CEA";
 const meals: Record<string, MealInfo> = {
   breakfast: {
     title: "Breakfast",
-    image: require("../../assets/images/meals/photos/breakfast.png"),
+    image: require("../../assets/images/meals/photos/breakfast.jpg"),
   },
   lunch: {
     title: "Lunch",
-    image: require("../../assets/images/meals/photos/lunch.png"),
+    image: require("../../assets/images/meals/photos/lunch.jpg"),
   },
   snacks: {
     title: "Snacks",
-    image: require("../../assets/images/meals/photos/snacks.png"),
+    image: require("../../assets/images/meals/photos/snacks.jpg"),
   },
   dinner: {
     title: "Dinner",
-    image: require("../../assets/images/meals/photos/dinner.png"),
+    image: require("../../assets/images/meals/photos/dinner.jpg"),
   },
 };
 
