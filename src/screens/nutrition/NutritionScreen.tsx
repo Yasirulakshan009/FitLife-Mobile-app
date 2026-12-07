@@ -11,9 +11,14 @@ import {
   Dimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
+  Animated,
+  Easing,
 } from "react-native";
 
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 
 import {
@@ -29,6 +34,7 @@ import { Colors } from "../../theme/colors";
 import { Typography } from "../../theme/typography";
 import { auth, db } from "../../services/firebase/firebaseConfig";
 import { doc, onSnapshot } from "firebase/firestore";
+import MealDetailsScreen, { HERO_BODY, HERO_RADIUS } from "./MealDetailsScreen";
 
 interface Meal {
   id: string;
@@ -56,6 +62,15 @@ interface NutritionTip {
   examples: string;
   image: ImageSourcePropType;
 }
+
+type ViewRef = React.ComponentRef<typeof View>;
+
+type MealTransition = {
+  mealId: string;
+  rect: { x: number; y: number; width: number; height: number };
+  gradient: readonly [string, string];
+  image?: ImageSourcePropType;
+};
 
 const meals: Meal[] = [
   {
@@ -106,7 +121,11 @@ const CONSUMED_COLOR = "#E85E9B";
 const GOAL_COLOR = "#4A55D6";
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
+const SCREEN_HEIGHT = Dimensions.get("window").height;
 const TIP_CARD_WIDTH = SCREEN_WIDTH - 40;
+
+const OPEN_DURATION = 1100;
+const CLOSE_DURATION = 800;
 
 const nutritionTips: NutritionTip[] = [
   {
@@ -151,6 +170,108 @@ const formatWater = (value: number) => {
   return `${(value / 1000).toFixed(1)} L`;
 };
 
+/**
+ * Two stage transition
+ *  Stage 1 (0 -> 0.5)  : the card widens to full width and slides up to the top
+ *                        (it becomes the page header strip).
+ *  Stage 2 (0.5 -> 1)  : the page connects below it and grows downward.
+ * The top-right corner keeps its big radius on the final page.
+ */
+function MealTransitionOverlay({
+  transition,
+  progress,
+  size,
+  date,
+  onBack,
+}: {
+  transition: MealTransition;
+  progress: Animated.Value;
+  size: { width: number; height: number };
+  date: string;
+  onBack: () => void;
+}) {
+  const { rect } = transition;
+  const insets = useSafeAreaInsets();
+
+  // Header strip = exactly the hero of the details page
+  const headerHeight = Math.min(
+    insets.top + HERO_BODY + HERO_RADIUS,
+    size.height
+  );
+
+  const map = (values: [number, number, number]) =>
+    progress.interpolate({
+      inputRange: [0, 0.5, 1],
+      outputRange: values,
+      extrapolate: "clamp",
+    });
+
+  const gradientOpacity = progress.interpolate({
+    inputRange: [0.55, 0.85],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
+
+  const detailsOpacity = progress.interpolate({
+    inputRange: [0.3, 0.55],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
+
+  return (
+    <>
+      <Animated.View
+        style={{
+          position: "absolute",
+          left: map([rect.x, 0, 0]),
+          top: map([rect.y, 0, 0]),
+          width: map([rect.width, size.width, size.width]),
+          height: map([rect.height, headerHeight, size.height]),
+          borderTopLeftRadius: map([CARD_RADIUS, 0, 0]),
+          borderTopRightRadius: map([CARD_BIG_RADIUS, 0, 0]),
+          borderBottomLeftRadius: map([CARD_RADIUS, 0, 0]),
+          borderBottomRightRadius: map([CARD_RADIUS, CARD_RADIUS, 0]),
+          overflow: "hidden",
+          backgroundColor: "#FFFFFF",
+          zIndex: 30,
+          elevation: 30,
+        }}
+      >
+        {/* Full-size page. The growing container reveals it downward. */}
+        <Animated.View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: size.width,
+            height: size.height,
+            opacity: detailsOpacity,
+          }}
+        >
+          <MealDetailsScreen
+            mealId={transition.mealId}
+            date={date}
+            onBack={onBack}
+          />
+        </Animated.View>
+
+        {/* Card gradient layer */}
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { opacity: gradientOpacity }]}
+        >
+          <LinearGradient
+            colors={transition.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+      </Animated.View>
+    </>
+  );
+}
+
 export default function NutritionScreen() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [calendarVisible, setCalendarVisible] = useState(false);
@@ -166,6 +287,16 @@ export default function NutritionScreen() {
 
   const [loadingGoals, setLoadingGoals] = useState(true);
   const [tipIndex, setTipIndex] = useState(0);
+
+  // Meal open / close transition
+  const rootRef = useRef<ViewRef>(null);
+  const cardRefs = useRef<Record<string, ViewRef | null>>({});
+  const [rootSize, setRootSize] = useState({
+    width: SCREEN_WIDTH,
+    height: SCREEN_HEIGHT,
+  });
+  const [transition, setTransition] = useState<MealTransition | null>(null);
+  const progress = useRef(new Animated.Value(0)).current;
 
   const tipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -301,6 +432,52 @@ export default function NutritionScreen() {
     setTipIndex(safeIndex);
   };
 
+  // Open: measure the pressed card and expand it to full screen
+  const openMeal = (meal: Meal) => {
+    if (transition) return;
+
+    const card = cardRefs.current[meal.id];
+    const root = rootRef.current;
+
+    if (!card || !root) return;
+
+    root.measureInWindow((rootX: number, rootY: number) => {
+      card.measureInWindow(
+        (x: number, y: number, width: number, height: number) => {
+        progress.setValue(0);
+
+        setTransition({
+          mealId: meal.id,
+          rect: { x: x - rootX, y: y - rootY, width, height },
+          gradient: meal.gradient,
+          image: meal.image,
+        });
+
+        Animated.timing(progress, {
+          toValue: 1,
+          duration: OPEN_DURATION,
+          easing: Easing.bezier(0.45, 0.05, 0.3, 1),
+          useNativeDriver: false,
+        }).start();
+        }
+      );
+    });
+  };
+
+  // Close: shrink back into the card, then remove the overlay
+  const closeMeal = () => {
+    Animated.timing(progress, {
+      toValue: 0,
+      duration: CLOSE_DURATION,
+      easing: Easing.bezier(0.45, 0, 0.2, 1),
+      useNativeDriver: false,
+    }).start(({ finished }) => {
+      if (finished) {
+        setTransition(null);
+      }
+    });
+  };
+
   const consumedCalories = 0;
   const consumedProtein = 0;
   const consumedCarbs = 0;
@@ -339,401 +516,425 @@ export default function NutritionScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+    <View
+      ref={rootRef}
+      collapsable={false}
+      style={styles.root}
+      onLayout={(e) => setRootSize(e.nativeEvent.layout)}
+    >
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.headerSubtitle}>YOUR DAILY NUTRITION</Text>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.headerSubtitle}>YOUR DAILY NUTRITION</Text>
 
-            <Text style={styles.headerTitle}>Food Diary</Text>
-          </View>
+              <Text style={styles.headerTitle}>Food Diary</Text>
+            </View>
 
-          <View style={styles.headerDateSelector}>
-            <Pressable
-              style={styles.headerDateArrow}
-              onPress={() => changeSelectedDate(-1)}
-            >
-              <ChevronLeft size={19} color={PRIMARY} />
-            </Pressable>
-
-            <Pressable
-              style={styles.headerDateDisplay}
-              onPress={() => {
-                setCalendarMonth(selectedDate);
-                setCalendarVisible(!calendarVisible);
-              }}
-            >
-              <CalendarDays size={20} color={PRIMARY} />
-
-              <Text style={styles.headerDateText}>
-                {selectedDate.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                })}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={[styles.headerDateArrow, isToday && styles.disabledArrow]}
-              onPress={() => changeSelectedDate(1)}
-              disabled={isToday}
-            >
-              <ChevronRight size={19} color={isToday ? "#B9BED8" : PRIMARY} />
-            </Pressable>
-          </View>
-        </View>
-
-        {calendarVisible && (
-          <View style={styles.calendarContainer}>
-            <View style={styles.calendarHeader}>
+            <View style={styles.headerDateSelector}>
               <Pressable
-                style={styles.monthArrow}
-                onPress={() => changeCalendarMonth(-1)}
+                style={styles.headerDateArrow}
+                onPress={() => changeSelectedDate(-1)}
               >
-                <ChevronLeft size={21} color={PRIMARY} />
+                <ChevronLeft size={19} color={PRIMARY} />
               </Pressable>
 
-              <Text style={styles.monthTitle}>{displayMonth}</Text>
+              <Pressable
+                style={styles.headerDateDisplay}
+                onPress={() => {
+                  setCalendarMonth(selectedDate);
+                  setCalendarVisible(!calendarVisible);
+                }}
+              >
+                <CalendarDays size={20} color={PRIMARY} />
+
+                <Text style={styles.headerDateText}>
+                  {selectedDate.toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </Text>
+              </Pressable>
 
               <Pressable
-                style={styles.monthArrow}
-                onPress={() => changeCalendarMonth(1)}
-                disabled={
-                  calendarMonth.getFullYear() === new Date().getFullYear() &&
-                  calendarMonth.getMonth() === new Date().getMonth()
-                }
+                style={[
+                  styles.headerDateArrow,
+                  isToday && styles.disabledArrow,
+                ]}
+                onPress={() => changeSelectedDate(1)}
+                disabled={isToday}
               >
                 <ChevronRight
-                  size={21}
-                  color={
-                    calendarMonth.getFullYear() === new Date().getFullYear() &&
-                    calendarMonth.getMonth() === new Date().getMonth()
-                      ? "#B9BED8"
-                      : PRIMARY
-                  }
+                  size={19}
+                  color={isToday ? "#B9BED8" : PRIMARY}
                 />
               </Pressable>
             </View>
+          </View>
 
-            <View style={styles.weekDaysRow}>
-              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-                <Text key={day} style={styles.weekDayText}>
-                  {day}
-                </Text>
-              ))}
-            </View>
+          {calendarVisible && (
+            <View style={styles.calendarContainer}>
+              <View style={styles.calendarHeader}>
+                <Pressable
+                  style={styles.monthArrow}
+                  onPress={() => changeCalendarMonth(-1)}
+                >
+                  <ChevronLeft size={21} color={PRIMARY} />
+                </Pressable>
 
-            <View style={styles.calendarGrid}>
-              {calendarDays.map((day, index) => {
-                if (day === null) {
-                  return (
-                    <View key={`empty-${index}`} style={styles.calendarDay} />
-                  );
-                }
+                <Text style={styles.monthTitle}>{displayMonth}</Text>
 
-                const date = new Date(
-                  calendarMonth.getFullYear(),
-                  calendarMonth.getMonth(),
-                  day
-                );
+                <Pressable
+                  style={styles.monthArrow}
+                  onPress={() => changeCalendarMonth(1)}
+                  disabled={
+                    calendarMonth.getFullYear() === new Date().getFullYear() &&
+                    calendarMonth.getMonth() === new Date().getMonth()
+                  }
+                >
+                  <ChevronRight
+                    size={21}
+                    color={
+                      calendarMonth.getFullYear() ===
+                        new Date().getFullYear() &&
+                      calendarMonth.getMonth() === new Date().getMonth()
+                        ? "#B9BED8"
+                        : PRIMARY
+                    }
+                  />
+                </Pressable>
+              </View>
 
-                const isSelected = getDateKey(date) === selectedDateKey;
-
-                const isFuture = getDateKey(date) > todayKey;
-
-                const isCurrentDay = getDateKey(date) === todayKey;
-
-                return (
-                  <Pressable
-                    key={day}
-                    style={[
-                      styles.calendarDay,
-                      isSelected && styles.selectedCalendarDay,
-                      isCurrentDay && !isSelected && styles.currentCalendarDay,
-                    ]}
-                    onPress={() => selectCalendarDate(day)}
-                    disabled={isFuture}
-                  >
-                    <Text
-                      style={[
-                        styles.calendarDayText,
-                        isSelected && styles.selectedCalendarDayText,
-                        isFuture && styles.futureCalendarDayText,
-                        isCurrentDay &&
-                          !isSelected &&
-                          styles.currentCalendarDayText,
-                      ]}
-                    >
+              <View style={styles.weekDaysRow}>
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
+                  (day) => (
+                    <Text key={day} style={styles.weekDayText}>
                       {day}
                     </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <Pressable
-              style={styles.closeCalendarButton}
-              onPress={() => setCalendarVisible(false)}
-            >
-              <Text style={styles.closeCalendarText}>Close Calendar</Text>
-            </Pressable>
-          </View>
-        )}
-
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryHeader}>
-            <View style={styles.summaryTitleContainer}>
-              <View style={styles.summaryIcon}>
-                <Flame size={19} color={PRIMARY} />
+                  )
+                )}
               </View>
 
-              <Text style={styles.summaryTitle}>Nutrition Summary</Text>
-            </View>
-          </View>
+              <View style={styles.calendarGrid}>
+                {calendarDays.map((day, index) => {
+                  if (day === null) {
+                    return (
+                      <View key={`empty-${index}`} style={styles.calendarDay} />
+                    );
+                  }
 
-          <Text style={styles.historyDescription}>
-            Select a date above to view your nutrition history
-          </Text>
+                  const date = new Date(
+                    calendarMonth.getFullYear(),
+                    calendarMonth.getMonth(),
+                    day
+                  );
 
-          <View style={styles.calorieSummary}>
-            <View style={styles.calorieIcon}>
-              <Flame size={19} color="#E85E9B" />
-            </View>
+                  const isSelected = getDateKey(date) === selectedDateKey;
+                  const isFuture = getDateKey(date) > todayKey;
+                  const isCurrentDay = getDateKey(date) === todayKey;
 
-            <View style={styles.calorieDetails}>
-              <Text style={styles.nutrientLabel}>Calories</Text>
-
-              <Text style={styles.calorieSubtext}>Daily energy intake</Text>
-            </View>
-
-            <View style={styles.nutrientValues}>
-              <View style={styles.valueColumn}>
-                <Text style={styles.valueHeading}>Consumed</Text>
-                <Text style={styles.consumedValue}>
-                  {consumedCalories.toLocaleString()} kcal
-                </Text>
+                  return (
+                    <Pressable
+                      key={day}
+                      style={[
+                        styles.calendarDay,
+                        isSelected && styles.selectedCalendarDay,
+                        isCurrentDay &&
+                          !isSelected &&
+                          styles.currentCalendarDay,
+                      ]}
+                      onPress={() => selectCalendarDate(day)}
+                      disabled={isFuture}
+                    >
+                      <Text
+                        style={[
+                          styles.calendarDayText,
+                          isSelected && styles.selectedCalendarDayText,
+                          isFuture && styles.futureCalendarDayText,
+                          isCurrentDay &&
+                            !isSelected &&
+                            styles.currentCalendarDayText,
+                        ]}
+                      >
+                        {day}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
 
-              <View style={styles.valueColumn}>
-                <Text style={styles.valueHeading}>Goal</Text>
-                <Text style={styles.goalValue}>
-                  {loadingGoals
-                    ? "..."
-                    : `${goals.dailyCalories.toLocaleString()} kcal`}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.summaryDivider} />
-
-          {renderNutrientRow(
-            "Protein",
-            `${consumedProtein} g`,
-            `${goals.protein} g`,
-            "#FF8FB1"
-          )}
-
-          <View style={styles.rowDivider} />
-
-          {renderNutrientRow(
-            "Carbs",
-            `${consumedCarbs} g`,
-            `${goals.carbs} g`,
-            "#5F7CEA"
-          )}
-
-          <View style={styles.rowDivider} />
-
-          {renderNutrientRow(
-            "Fat",
-            `${consumedFat} g`,
-            `${goals.fat} g`,
-            "#FFAE8A"
-          )}
-
-          <View style={styles.rowDivider} />
-
-          {renderNutrientRow(
-            "Water Intake",
-            formatWater(consumedWater),
-            loadingGoals ? "..." : formatWater(goals.dailyWater),
-            "#4B9CE2"
-          )}
-        </View>
-
-        <View style={styles.mealSection}>
-          <View style={styles.sectionHeader}>
-            <View>
-              <Text style={styles.sectionTitle}>Today's Meals</Text>
-
-              <Text style={styles.sectionSubtitle}>
-                Track your daily food intake
-              </Text>
-            </View>
-
-            <View style={styles.mealCount}>
-              <Utensils size={14} color={Colors.light.primary} />
-
-              <Text style={styles.mealCountText}>4 Meals</Text>
-            </View>
-          </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.mealScrollContent}
-          >
-            {meals.map((meal) => (
-              <View
-                key={meal.id}
-                style={[styles.mealShadow, { shadowColor: meal.glow }]}
+              <Pressable
+                style={styles.closeCalendarButton}
+                onPress={() => setCalendarVisible(false)}
               >
-                <LinearGradient
-                  colors={meal.gradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.mealCard}
-                >
-                  <View pointerEvents="none" style={styles.highlightCircle} />
+                <Text style={styles.closeCalendarText}>Close Calendar</Text>
+              </Pressable>
+            </View>
+          )}
 
-                  <View style={styles.mealContent}>
-                    <View style={styles.mealTop}>
-                      <Text style={styles.mealTitle}>{meal.title}</Text>
+          <View style={styles.summaryCard}>
+            <View style={styles.summaryHeader}>
+              <View style={styles.summaryTitleContainer}>
+                <View style={styles.summaryIcon}>
+                  <Flame size={19} color={PRIMARY} />
+                </View>
 
-                      {meal.isLogged ? (
-                        <View style={styles.itemsContainer}>
-                          {meal.items?.map((item, index) => (
-                            <Text
-                              key={`${meal.id}-${index}`}
-                              style={styles.itemText}
-                            >
-                              {item}
-                            </Text>
-                          ))}
-                        </View>
-                      ) : (
-                        <View style={styles.recommendationContainer}>
-                          <Text style={styles.recommendationLabel}>
-                            Recommended
-                          </Text>
-
-                          <Text style={styles.recommendationValue}>
-                            659 kcal
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-
-                    <View style={styles.mealBottom}>
-                      {meal.isLogged ? (
-                        <Text style={styles.mealCalories}>
-                          {meal.calories?.toLocaleString()}
-                          <Text style={styles.mealCaloriesUnit}> kcal</Text>
-                        </Text>
-                      ) : (
-                        <Pressable
-                          style={styles.addFoodButton}
-                          onPress={() => {}}
-                        >
-                          <Plus
-                            size={30}
-                            color={meal.buttonColor}
-                            strokeWidth={2.8}
-                          />
-                        </Pressable>
-                      )}
-                    </View>
-                  </View>
-                </LinearGradient>
-
-                {meal.image ? (
-                  <Image
-                    source={meal.image}
-                    style={styles.mealImage}
-                    resizeMode="contain"
-                  />
-                ) : null}
+                <Text style={styles.summaryTitle}>Nutrition Summary</Text>
               </View>
-            ))}
-          </ScrollView>
-        </View>
+            </View>
 
-        <View style={styles.tipsSection}>
-  <View style={styles.tipsHeader}>
-    <View>
-      <Text style={styles.tipsTitle}>Nutrition Tips</Text>
-      <Text style={styles.tipsSubtitle}>
-        Small tips for a healthier lifestyle
-      </Text>
-    </View>
-  </View>
+            <Text style={styles.historyDescription}>
+              Select a date above to view your nutrition history
+            </Text>
 
-  <ScrollView
-    ref={tipsScrollRef}
-    horizontal
-    pagingEnabled
-    showsHorizontalScrollIndicator={false}
-    scrollEventThrottle={16}
-    onMomentumScrollEnd={handleTipSwipe}
-    decelerationRate="fast"
-    contentContainerStyle={styles.tipsScrollContent}
-  >
-    {nutritionTips.map((tip, index) => (
-      <View key={index} style={styles.tipItemWrapper}>
-        <View style={styles.tipCard}>
-          <Text style={styles.tipNumber}>
-            TIP 0{index + 1} / 04
-          </Text>
+            <View style={styles.calorieSummary}>
+              <View style={styles.calorieIcon}>
+                <Flame size={19} color="#E85E9B" />
+              </View>
 
-          <Text style={styles.tipCardTitle}>
-            {tip.title}
-          </Text>
+              <View style={styles.calorieDetails}>
+                <Text style={styles.nutrientLabel}>Calories</Text>
+                <Text style={styles.calorieSubtext}>Daily energy intake</Text>
+              </View>
 
-          <Text style={styles.tipDescription}>
-            {tip.description}
-          </Text>
+              <View style={styles.nutrientValues}>
+                <View style={styles.valueColumn}>
+                  <Text style={styles.valueHeading}>Consumed</Text>
+                  <Text style={styles.consumedValue}>
+                    {consumedCalories.toLocaleString()} kcal
+                  </Text>
+                </View>
 
-          <View style={styles.tipDivider} />
+                <View style={styles.valueColumn}>
+                  <Text style={styles.valueHeading}>Goal</Text>
+                  <Text style={styles.goalValue}>
+                    {loadingGoals
+                      ? "..."
+                      : `${goals.dailyCalories.toLocaleString()} kcal`}
+                  </Text>
+                </View>
+              </View>
+            </View>
 
-          <Text style={styles.tipExamples}>
-            {tip.examples}
-          </Text>
-        </View>
+            <View style={styles.summaryDivider} />
 
-        <Image
-          source={tip.image}
-          style={styles.tipImage}
-          resizeMode="contain"
-          pointerEvents="none"
+            {renderNutrientRow(
+              "Protein",
+              `${consumedProtein} g`,
+              `${goals.protein} g`,
+              "#FF8FB1"
+            )}
+
+            <View style={styles.rowDivider} />
+
+            {renderNutrientRow(
+              "Carbs",
+              `${consumedCarbs} g`,
+              `${goals.carbs} g`,
+              "#5F7CEA"
+            )}
+
+            <View style={styles.rowDivider} />
+
+            {renderNutrientRow(
+              "Fat",
+              `${consumedFat} g`,
+              `${goals.fat} g`,
+              "#FFAE8A"
+            )}
+
+            <View style={styles.rowDivider} />
+
+            {renderNutrientRow(
+              "Water Intake",
+              formatWater(consumedWater),
+              loadingGoals ? "..." : formatWater(goals.dailyWater),
+              "#4B9CE2"
+            )}
+          </View>
+
+          <View style={styles.mealSection}>
+            <View style={styles.sectionHeader}>
+              <View>
+                <Text style={styles.sectionTitle}>Today's Meals</Text>
+
+                <Text style={styles.sectionSubtitle}>
+                  Track your daily food intake
+                </Text>
+              </View>
+
+              <View style={styles.mealCount}>
+                <Utensils size={14} color={Colors.light.primary} />
+                <Text style={styles.mealCountText}>4 Meals</Text>
+              </View>
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.mealScrollContent}
+            >
+              {meals.map((meal) => (
+                <Pressable
+                  key={meal.id}
+                  ref={(r) => {
+                    cardRefs.current[meal.id] = r;
+                  }}
+                  collapsable={false}
+                  onPress={() => openMeal(meal)}
+                  style={[styles.mealShadow, { shadowColor: meal.glow }]}
+                >
+                  <LinearGradient
+                    colors={meal.gradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.mealCard}
+                  >
+                    <View pointerEvents="none" style={styles.highlightCircle} />
+
+                    <View style={styles.mealContent}>
+                      <View style={styles.mealTop}>
+                        <Text style={styles.mealTitle}>{meal.title}</Text>
+
+                        {meal.isLogged ? (
+                          <View style={styles.itemsContainer}>
+                            {meal.items?.map((item, index) => (
+                              <Text
+                                key={`${meal.id}-${index}`}
+                                style={styles.itemText}
+                              >
+                                {item}
+                              </Text>
+                            ))}
+                          </View>
+                        ) : (
+                          <View style={styles.recommendationContainer}>
+                            <Text style={styles.recommendationLabel}>
+                              Recommended
+                            </Text>
+
+                            <Text style={styles.recommendationValue}>
+                              659 kcal
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <View style={styles.mealBottom}>
+                        {meal.isLogged ? (
+                          <Text style={styles.mealCalories}>
+                            {meal.calories?.toLocaleString()}
+                            <Text style={styles.mealCaloriesUnit}> kcal</Text>
+                          </Text>
+                        ) : (
+                          <View style={styles.addFoodButton}>
+                            <Plus
+                              size={30}
+                              color={meal.buttonColor}
+                              strokeWidth={2.8}
+                            />
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                  </LinearGradient>
+
+                  {meal.image ? (
+                    <Image
+                      source={meal.image}
+                      style={styles.mealImage}
+                      resizeMode="contain"
+                      pointerEvents="none"
+                    />
+                  ) : null}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+
+          <View style={styles.tipsSection}>
+            <View style={styles.tipsHeader}>
+              <View>
+                <Text style={styles.tipsTitle}>Nutrition Tips</Text>
+                <Text style={styles.tipsSubtitle}>
+                  Small tips for a healthier lifestyle
+                </Text>
+              </View>
+            </View>
+
+            <ScrollView
+              ref={tipsScrollRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              scrollEventThrottle={16}
+              onMomentumScrollEnd={handleTipSwipe}
+              decelerationRate="fast"
+              contentContainerStyle={styles.tipsScrollContent}
+            >
+              {nutritionTips.map((tip, index) => (
+                <View key={index} style={styles.tipItemWrapper}>
+                  <View style={styles.tipCard}>
+                    <Text style={styles.tipNumber}>TIP 0{index + 1} / 04</Text>
+
+                    <Text style={styles.tipCardTitle}>{tip.title}</Text>
+
+                    <Text style={styles.tipDescription}>{tip.description}</Text>
+
+                    <View style={styles.tipDivider} />
+
+                    <Text style={styles.tipExamples}>{tip.examples}</Text>
+                  </View>
+
+                  <Image
+                    source={tip.image}
+                    style={styles.tipImage}
+                    resizeMode="contain"
+                    pointerEvents="none"
+                  />
+                </View>
+              ))}
+            </ScrollView>
+
+            <View style={styles.tipPagination}>
+              {nutritionTips.map((_, index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.tipDot,
+                    tipIndex === index && styles.activeTipDot,
+                  ]}
+                />
+              ))}
+            </View>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+
+      {transition && (
+        <MealTransitionOverlay
+          transition={transition}
+          progress={progress}
+          size={rootSize}
+          date={selectedDateKey}
+          onBack={closeMeal}
         />
-      </View>
-    ))}
-  </ScrollView>
-
-  <View style={styles.tipPagination}>
-    {nutritionTips.map((_, index) => (
-      <View
-        key={index}
-        style={[
-          styles.tipDot,
-          tipIndex === index && styles.activeTipDot,
-        ]}
-      />
-    ))}
-  </View>
-</View>
-      </ScrollView>
-    </SafeAreaView>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
+
   container: {
     flex: 1,
     backgroundColor: Colors.light.background,
@@ -1236,14 +1437,14 @@ const styles = StyleSheet.create({
     paddingTop: 25,
     paddingRight: 0,
   },
-  
+
   tipItemWrapper: {
     width: TIP_CARD_WIDTH,
     position: "relative",
     overflow: "visible",
     paddingRight: 0,
   },
-  
+
   tipCard: {
     width: TIP_CARD_WIDTH,
     minHeight: 205,
@@ -1256,7 +1457,7 @@ const styles = StyleSheet.create({
     borderColor: "#E7E8F0",
     justifyContent: "center",
   },
-  
+
   tipImage: {
     position: "absolute",
     top: -40,
@@ -1266,7 +1467,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
     elevation: 12,
   },
-  
+
   tipNumber: {
     fontFamily: "Outfit_700Bold",
     fontSize: 11,
@@ -1274,7 +1475,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: 17,
   },
-  
+
   tipCardTitle: {
     fontFamily: "Outfit_700Bold",
     fontSize: 21,
@@ -1282,20 +1483,20 @@ const styles = StyleSheet.create({
     marginBottom: 7,
     width: "75%",
   },
-  
+
   tipDescription: {
     fontFamily: "Outfit_400Regular",
     fontSize: 13,
     lineHeight: 20,
     color: "#526B89",
   },
-  
+
   tipDivider: {
     height: 1,
     backgroundColor: "#E7E8F0",
     marginVertical: 12,
   },
-  
+
   tipExamples: {
     fontFamily: "Outfit_600SemiBold",
     fontSize: 12,
