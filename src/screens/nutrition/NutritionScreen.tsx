@@ -15,10 +15,7 @@ import {
   Easing,
 } from "react-native";
 
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 
 import {
@@ -34,7 +31,7 @@ import { Colors } from "../../theme/colors";
 import { Typography } from "../../theme/typography";
 import { auth, db } from "../../services/firebase/firebaseConfig";
 import { doc, onSnapshot } from "firebase/firestore";
-import MealDetailsScreen, { HERO_BODY, HERO_RADIUS } from "./MealDetailsScreen";
+import MealDetailsScreen from "./MealDetailsScreen";
 
 interface Meal {
   id: string;
@@ -124,8 +121,8 @@ const SCREEN_WIDTH = Dimensions.get("window").width;
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const TIP_CARD_WIDTH = SCREEN_WIDTH - 40;
 
-const OPEN_DURATION = 1100;
-const CLOSE_DURATION = 800;
+const OPEN_DURATION = 1200;
+const CLOSE_DURATION = 1000;
 
 const nutritionTips: NutritionTip[] = [
   {
@@ -171,12 +168,17 @@ const formatWater = (value: number) => {
 };
 
 /**
- * Two stage transition
- *  Stage 1 (0 -> 0.5)  : the card widens to full width and slides up to the top
- *                        (it becomes the page header strip).
- *  Stage 2 (0.5 -> 1)  : the page connects below it and grows downward.
- * The top-right corner keeps its big radius on the final page.
+ * Meal card -> details page transition.
+ *
+ * progress 0 -> 1:
+ *  0.00 - 0.40  the card's gradient shape grows to fill the screen
+ *  0.05 - 0.30  page content becomes visible
+ *  0.00 - 1.00  the white panel slides up from the bottom
+ *  0.40 - 0.90  the blue gradient hero fades out, the food photo fades in
+ *
+ * Closing plays the exact same thing in reverse.
  */
+
 function MealTransitionOverlay({
   transition,
   progress,
@@ -191,74 +193,64 @@ function MealTransitionOverlay({
   onBack: () => void;
 }) {
   const { rect } = transition;
-  const insets = useSafeAreaInsets();
 
-  // Header strip = exactly the hero of the details page
-  const headerHeight = Math.min(
-    insets.top + HERO_BODY + HERO_RADIUS,
-    size.height
-  );
-
-  const map = (values: [number, number, number]) =>
+  const lerp = (from: number, to: number) =>
     progress.interpolate({
-      inputRange: [0, 0.5, 1],
-      outputRange: values,
+      inputRange: [0, 1],
+      outputRange: [from, to],
       extrapolate: "clamp",
     });
 
-  const gradientOpacity = progress.interpolate({
-    inputRange: [0.55, 0.85],
-    outputRange: [1, 0],
+  const detailsOpacity = progress.interpolate({
+    inputRange: [0, 0.12, 0.25],
+    outputRange: [0, 0.7, 1],
     extrapolate: "clamp",
   });
 
-  const detailsOpacity = progress.interpolate({
-    inputRange: [0.3, 0.55],
-    outputRange: [0, 1],
+  const gradientOpacity = progress.interpolate({
+    inputRange: [0, 0.28, 0.65],
+    outputRange: [1, 1, 0],
+    extrapolate: "clamp",
+  });
+
+  const heroOpacity = progress.interpolate({
+    inputRange: [0, 0.10, 0.4],
+    outputRange: [0, 0.45, 1],
+    extrapolate: "clamp",
+  });
+
+  const panelTranslateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [size.height, 0],
     extrapolate: "clamp",
   });
 
   return (
     <>
+      {/* Expanding meal card */}
       <Animated.View
+        pointerEvents="none"
         style={{
           position: "absolute",
-          left: map([rect.x, 0, 0]),
-          top: map([rect.y, 0, 0]),
-          width: map([rect.width, size.width, size.width]),
-          height: map([rect.height, headerHeight, size.height]),
-          borderTopLeftRadius: map([CARD_RADIUS, 0, 0]),
-          borderTopRightRadius: map([CARD_BIG_RADIUS, 0, 0]),
-          borderBottomLeftRadius: map([CARD_RADIUS, 0, 0]),
-          borderBottomRightRadius: map([CARD_RADIUS, CARD_RADIUS, 0]),
+          left: lerp(rect.x, 0),
+          top: lerp(rect.y, 0),
+          width: lerp(rect.width, size.width),
+          height: lerp(rect.height, size.height),
+          borderTopLeftRadius: lerp(CARD_RADIUS, 0),
+          borderTopRightRadius: lerp(CARD_BIG_RADIUS, 0),
+          borderBottomLeftRadius: lerp(CARD_RADIUS, 0),
+          borderBottomRightRadius: lerp(CARD_RADIUS, 0),
           overflow: "hidden",
-          backgroundColor: "#FFFFFF",
+          backgroundColor: transition.gradient[0],
           zIndex: 30,
           elevation: 30,
         }}
       >
-        {/* Full-size page. The growing container reveals it downward. */}
         <Animated.View
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: size.width,
-            height: size.height,
-            opacity: detailsOpacity,
-          }}
-        >
-          <MealDetailsScreen
-            mealId={transition.mealId}
-            date={date}
-            onBack={onBack}
-          />
-        </Animated.View>
-
-        {/* Card gradient layer */}
-        <Animated.View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { opacity: gradientOpacity }]}
+          style={[
+            StyleSheet.absoluteFill,
+            { opacity: gradientOpacity },
+          ]}
         >
           <LinearGradient
             colors={transition.gradient}
@@ -266,11 +258,47 @@ function MealTransitionOverlay({
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
+
+          <View
+            style={{
+              position: "absolute",
+              top: -76,
+              left: -30,
+              width: 140,
+              height: 140,
+              borderRadius: 70,
+              backgroundColor: "rgba(255,255,255,0.16)",
+            }}
+          />
         </Animated.View>
+      </Animated.View>
+
+      {/* Full-width details screen */}
+      <Animated.View
+        pointerEvents="box-none"
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: size.width,
+          height: size.height,
+          opacity: detailsOpacity,
+          zIndex: 31,
+          elevation: 31,
+        }}
+      >
+        <MealDetailsScreen
+          mealId={transition.mealId}
+          date={date}
+          onBack={onBack}
+          panelTranslateY={panelTranslateY}
+          heroOpacity={heroOpacity}
+        />
       </Animated.View>
     </>
   );
 }
+
 
 export default function NutritionScreen() {
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -435,41 +463,48 @@ export default function NutritionScreen() {
   // Open: measure the pressed card and expand it to full screen
   const openMeal = (meal: Meal) => {
     if (transition) return;
-
+  
     const card = cardRefs.current[meal.id];
     const root = rootRef.current;
-
+  
     if (!card || !root) return;
-
-    root.measureInWindow((rootX: number, rootY: number) => {
-      card.measureInWindow(
-        (x: number, y: number, width: number, height: number) => {
+  
+    root.measureInWindow((rootX, rootY) => {
+      card.measureInWindow((x, y, width, height) => {
+        progress.stopAnimation();
         progress.setValue(0);
-
+  
         setTransition({
           mealId: meal.id,
-          rect: { x: x - rootX, y: y - rootY, width, height },
+          rect: {
+            x: x - rootX,
+            y: y - rootY,
+            width,
+            height,
+          },
           gradient: meal.gradient,
           image: meal.image,
         });
-
-        Animated.timing(progress, {
-          toValue: 1,
-          duration: OPEN_DURATION,
-          easing: Easing.bezier(0.45, 0.05, 0.3, 1),
-          useNativeDriver: false,
-        }).start();
-        }
-      );
+  
+        requestAnimationFrame(() => {
+          Animated.timing(progress, {
+            toValue: 1,
+            duration: OPEN_DURATION,
+            easing: Easing.bezier(0.22, 1, 0.36, 1),
+            useNativeDriver: false,
+          }).start();
+        });
+      });
     });
   };
-
-  // Close: shrink back into the card, then remove the overlay
+  // Close: play the same animation in reverse, then remove the overlay
   const closeMeal = () => {
+    progress.stopAnimation();
+  
     Animated.timing(progress, {
       toValue: 0,
       duration: CLOSE_DURATION,
-      easing: Easing.bezier(0.45, 0, 0.2, 1),
+      easing: Easing.bezier(0.4, 0, 0.2, 1),
       useNativeDriver: false,
     }).start(({ finished }) => {
       if (finished) {

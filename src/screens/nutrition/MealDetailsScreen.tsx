@@ -9,15 +9,23 @@ import {
   Image,
   ImageSourcePropType,
   StatusBar,
+  Animated,
 } from "react-native";
+
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import { ArrowLeft, Plus, Share2, Zap } from "lucide-react-native";
+import { Plus, Zap, ArrowLeft } from "lucide-react-native";
+
+type AnimatedNumber =
+  | Animated.Value
+  | Animated.AnimatedInterpolation<number>;
 
 type Props = {
   mealId: string;
   date: string;
   onBack: () => void;
+  panelTranslateY?: AnimatedNumber;
+  heroOpacity?: AnimatedNumber;
 };
 
 type MealInfo = {
@@ -34,7 +42,6 @@ type FoodItem = {
 export const HERO_BODY = 180;
 export const HERO_RADIUS = 80;
 
-const HERO_BG = "#000000";
 const TEXT_DARK = "#20233A";
 const BLUE = "#5F7CEA";
 
@@ -79,32 +86,34 @@ const nutritionRows = [
   { title: "Potassium", value: "0 mg" },
 ];
 
-function Hero({ image }: { image?: ImageSourcePropType }) {
+function Hero({
+  image,
+  opacity,
+}: {
+  image?: ImageSourcePropType;
+  opacity?: AnimatedNumber;
+}) {
   const insets = useSafeAreaInsets();
   const visibleHeight = insets.top + HERO_BODY;
 
   return (
     <View style={[styles.hero, { height: visibleHeight + HERO_RADIUS }]}>
       {image ? (
-        <>
-          <View
-            style={[
-              styles.heroImageArea,
-              { height: visibleHeight },
-            ]}
-          >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            opacity !== undefined ? { opacity } : undefined,
+          ]}
+        >
+          <View style={[styles.heroImageArea, { height: visibleHeight }]}>
             <Image
               source={image}
               style={styles.heroImage}
-              resizeMode="contain"
+              resizeMode="cover"
             />
           </View>
-
-          <LinearGradient
-            colors={["rgba(0,0,0,0.45)", "rgba(0,0,0,0)"]}
-            style={styles.heroShade}
-          />
-        </>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -114,69 +123,110 @@ export default function MealDetailsScreen({
   mealId,
   date,
   onBack,
+  panelTranslateY,
+  heroOpacity,
 }: Props) {
-  const insets = useSafeAreaInsets();
   const meal = meals[mealId] ?? meals.breakfast;
 
-  const totalKcal = foodItems.reduce((sum, item) => sum + item.kcal, 0);
+  const totalKcal = foodItems.reduce(
+    (sum, item) => sum + item.kcal,
+    0
+  );
 
   const formattedDate = new Date(`${date}T12:00:00`).toLocaleDateString(
     "en-US",
-    { day: "numeric", month: "long", year: "numeric" }
+    {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }
   );
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
 
-      <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
-        <Hero image={meal.image} />
+      <Pressable
+        style={styles.backButton}
+        onPress={onBack}
+        hitSlop={10}
+      >
+        <ArrowLeft size={23} color="#FFFFFF" strokeWidth={2.5} />
+      </Pressable>
 
-        <View style={styles.content}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <Hero image={meal.image} opacity={heroOpacity} />
+
+        <Animated.View
+          style={[
+            styles.content,
+            panelTranslateY
+              ? {
+                  transform: [{ translateY: panelTranslateY }],
+                }
+              : undefined,
+          ]}
+        >
           <View style={styles.mealHeading}>
             <View>
               <Text style={styles.mealTitle}>{meal.title}</Text>
-              <Text style={styles.dateText}>Today, {formattedDate}</Text>
+              <Text style={styles.dateText}>
+                Today, {formattedDate}
+              </Text>
             </View>
 
             <View style={styles.totalCalories}>
-              <Zap size={14} color={TEXT_DARK} fill={TEXT_DARK} />
-              <Text style={styles.totalCaloriesValue}>{totalKcal}</Text>
+              <Zap
+                size={14}
+                color={TEXT_DARK}
+                fill={TEXT_DARK}
+              />
+              <Text style={styles.totalCaloriesValue}>
+                {totalKcal}
+              </Text>
               <Text style={styles.totalCaloriesUnit}>kcal</Text>
             </View>
           </View>
 
           <View style={styles.foodList}>
-            {foodItems.length === 0 ? (
-              <View style={styles.emptyFood}>
-                <Text style={styles.emptyFoodTitle}>No food added yet</Text>
-                <Text style={styles.emptyFoodDescription}>
-                  Add food to track your meal nutrition
+            {foodItems.map((item) => (
+              <View key={item.name} style={styles.foodRow}>
+                <View style={styles.foodInfo}>
+                  <Text style={styles.foodName}>{item.name}</Text>
+                  <Text style={styles.foodDetail}>
+                    {item.detail}
+                  </Text>
+                </View>
+
+                <Text style={styles.foodKcal}>
+                  {item.kcal} kcal
                 </Text>
               </View>
-            ) : (
-              foodItems.map((item) => (
-                <View key={item.name} style={styles.foodRow}>
-                  <View style={styles.foodInfo}>
-                    <Text style={styles.foodName}>{item.name}</Text>
-                    <Text style={styles.foodDetail}>{item.detail}</Text>
-                  </View>
-
-                  <Text style={styles.foodKcal}>{item.kcal} kcal</Text>
-                </View>
-              ))
-            )}
+            ))}
           </View>
 
-          <Pressable onPress={() => {}} style={styles.addFoodShadow}>
+          <Pressable
+            onPress={() => {}}
+            style={styles.addFoodShadow}
+          >
             <LinearGradient
               colors={["#4A55D6", "#7B97F2"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.addFoodButton}
             >
-              <Plus size={19} color="#FFFFFF" strokeWidth={2.5} />
-              <Text style={styles.addFoodText}>Add more food</Text>
+              <Plus
+                size={19}
+                color="#FFFFFF"
+                strokeWidth={2.5}
+              />
+              <Text style={styles.addFoodText}>
+                Add more food
+              </Text>
             </LinearGradient>
           </Pressable>
 
@@ -213,18 +263,8 @@ export default function MealDetailsScreen({
               </View>
             ))}
           </View>
-        </View>
+        </Animated.View>
       </ScrollView>
-
-      <View style={[styles.headerButtons, { top: insets.top + 8 }]}>
-        <Pressable style={styles.headerButton} onPress={onBack}>
-          <ArrowLeft size={22} color="#FFFFFF" />
-        </Pressable>
-
-        <Pressable style={styles.headerButton}>
-          <Share2 size={19} color="#FFFFFF" />
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -232,30 +272,47 @@ export default function MealDetailsScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "transparent",
     overflow: "hidden",
   },
 
+  scrollContent: {
+    flexGrow: 1,
+    backgroundColor: "transparent",
+  },
+
+  backButton: {
+    position: "absolute",
+    top: 55,
+    left: 18,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 100,
+    elevation: 100,
+  },
+
   hero: {
-    backgroundColor: HERO_BG,
+    backgroundColor: "transparent",
     overflow: "hidden",
+    zIndex: 0,
   },
 
   heroImageArea: {
     position: "absolute",
-    top: 0,
+    top: "10%",
     left: 0,
     right: 0,
-    height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
   },
 
   heroImage: {
-    marginTop: 50,
     width: "100%",
-    height: "100%",
+    height: "130%",
   },
 
   heroShade: {
@@ -263,24 +320,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 150,
-  },
-
-  headerButtons: {
-    position: "absolute",
-    left: 12,
-    right: 12,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    zIndex: 10,
-  },
-
-  headerButton: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
+    height: 200,
   },
 
   content: {
@@ -290,6 +330,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 34,
     paddingBottom: 40,
+    zIndex: 1,
+    elevation: 1,
   },
 
   mealHeading: {
@@ -364,26 +406,6 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_600SemiBold",
     fontSize: 12,
     color: BLUE,
-  },
-
-  emptyFood: {
-    paddingVertical: 18,
-    alignItems: "center",
-    backgroundColor: "#F7F8FD",
-    borderRadius: 12,
-  },
-
-  emptyFoodTitle: {
-    fontFamily: "Outfit_600SemiBold",
-    fontSize: 14,
-    color: "#41476C",
-  },
-
-  emptyFoodDescription: {
-    fontFamily: "Outfit_400Regular",
-    fontSize: 12,
-    color: "#9297AB",
-    marginTop: 4,
   },
 
   addFoodShadow: {
