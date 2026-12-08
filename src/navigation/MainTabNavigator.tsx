@@ -1,5 +1,5 @@
 
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -189,15 +189,27 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 }
 
 export default function MainTabNavigator() {
+  const [hideTabBar, setHideTabBar] = useState(false);
+
   return (
     <Tab.Navigator
-      tabBar={(props) => <CustomTabBar {...props} />}
+      tabBar={(props) =>
+        hideTabBar ? null : <CustomTabBar {...props} />
+      }
       screenOptions={{
         headerShown: false,
       }}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Nutrition" component={NutritionScreen} />
+
+      <Tab.Screen name="Nutrition">
+        {() => (
+          <NutritionScreen
+            onMealDetailsVisibilityChange={setHideTabBar}
+          />
+        )}
+      </Tab.Screen>
+
       <Tab.Screen name="Scan" component={ScanScreen} />
       <Tab.Screen name="Body" component={BodyScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />

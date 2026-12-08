@@ -156,7 +156,11 @@ const formatWater = (value: number) => {
   return `${(value / 1000).toFixed(1)} L`;
 };
 
-export default function NutritionScreen() {
+type NutritionScreenProps = {
+  onMealDetailsVisibilityChange: (visible: boolean) => void;
+};
+
+export default function NutritionScreen({ onMealDetailsVisibilityChange }: NutritionScreenProps) {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
@@ -313,13 +317,14 @@ export default function NutritionScreen() {
     setTipIndex(safeIndex);
   };
 
-  // Open meal details with slow slide-up animation
   const openMeal = (meal: Meal) => {
     setSelectedMeal(meal);
     setDetailsVisible(true);
-
+  
+    onMealDetailsVisibilityChange(true);
+  
     slideAnim.setValue(SCREEN_HEIGHT);
-
+  
     requestAnimationFrame(() => {
       Animated.timing(slideAnim, {
         toValue: 0,
@@ -330,7 +335,6 @@ export default function NutritionScreen() {
     });
   };
 
-  // Close meal details with smooth slide-down animation
   const closeMeal = () => {
     Animated.timing(slideAnim, {
       toValue: SCREEN_HEIGHT,
@@ -341,6 +345,8 @@ export default function NutritionScreen() {
       if (finished) {
         setDetailsVisible(false);
         setSelectedMeal(null);
+  
+        onMealDetailsVisibilityChange(false);
       }
     });
   };
