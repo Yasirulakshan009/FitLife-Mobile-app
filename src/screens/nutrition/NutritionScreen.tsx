@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -60,15 +61,6 @@ interface NutritionTip {
   image: ImageSourcePropType;
 }
 
-type ViewRef = React.ComponentRef<typeof View>;
-
-type MealTransition = {
-  mealId: string;
-  rect: { x: number; y: number; width: number; height: number };
-  gradient: readonly [string, string];
-  image?: ImageSourcePropType;
-};
-
 const meals: Meal[] = [
   {
     id: "breakfast",
@@ -121,9 +113,6 @@ const SCREEN_WIDTH = Dimensions.get("window").width;
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const TIP_CARD_WIDTH = SCREEN_WIDTH - 40;
 
-const OPEN_DURATION = 1200;
-const CLOSE_DURATION = 1000;
-
 const nutritionTips: NutritionTip[] = [
   {
     title: "Eat Enough Protein",
@@ -167,139 +156,6 @@ const formatWater = (value: number) => {
   return `${(value / 1000).toFixed(1)} L`;
 };
 
-/**
- * Meal card -> details page transition.
- *
- * progress 0 -> 1:
- *  0.00 - 0.40  the card's gradient shape grows to fill the screen
- *  0.05 - 0.30  page content becomes visible
- *  0.00 - 1.00  the white panel slides up from the bottom
- *  0.40 - 0.90  the blue gradient hero fades out, the food photo fades in
- *
- * Closing plays the exact same thing in reverse.
- */
-
-function MealTransitionOverlay({
-  transition,
-  progress,
-  size,
-  date,
-  onBack,
-}: {
-  transition: MealTransition;
-  progress: Animated.Value;
-  size: { width: number; height: number };
-  date: string;
-  onBack: () => void;
-}) {
-  const { rect } = transition;
-
-  const lerp = (from: number, to: number) =>
-    progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: [from, to],
-      extrapolate: "clamp",
-    });
-
-  const detailsOpacity = progress.interpolate({
-    inputRange: [0, 0.12, 0.25],
-    outputRange: [0, 0.7, 1],
-    extrapolate: "clamp",
-  });
-
-  const gradientOpacity = progress.interpolate({
-    inputRange: [0, 0.28, 0.65],
-    outputRange: [1, 1, 0],
-    extrapolate: "clamp",
-  });
-
-  const heroOpacity = progress.interpolate({
-    inputRange: [0, 0.1, 0.4],
-    outputRange: [0, 0.45, 1],
-    extrapolate: "clamp",
-  });
-
-  const panelTranslateY = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [size.height, 0],
-    extrapolate: "clamp",
-  });
-
-  return (
-    <>
-      {/* Expanding meal card */}
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          left: lerp(rect.x, 0),
-          top: lerp(rect.y, 0),
-          width: lerp(rect.width, size.width),
-          height: lerp(rect.height, size.height),
-          borderTopLeftRadius: lerp(CARD_RADIUS, 0),
-          borderTopRightRadius: lerp(CARD_BIG_RADIUS, 0),
-          borderBottomLeftRadius: lerp(CARD_RADIUS, 0),
-          borderBottomRightRadius: lerp(CARD_RADIUS, 0),
-          overflow: "hidden",
-          backgroundColor: transition.gradient[0],
-          zIndex: 30,
-          elevation: 30,
-        }}
-      >
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            { opacity: gradientOpacity },
-          ]}
-        >
-          <LinearGradient
-            colors={transition.gradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-
-          <View
-            style={{
-              position: "absolute",
-              top: -76,
-              left: -30,
-              width: 140,
-              height: 140,
-              borderRadius: 70,
-              backgroundColor: "rgba(255,255,255,0.16)",
-            }}
-          />
-        </Animated.View>
-      </Animated.View>
-
-      {/* Full-width details screen */}
-      <Animated.View
-        pointerEvents="box-none"
-        style={{
-          position: "absolute",
-          left: 0,
-          top: 0,
-          width: size.width,
-          height: size.height,
-          opacity: detailsOpacity,
-          zIndex: 31,
-          elevation: 31,
-        }}
-      >
-        <MealDetailsScreen
-          mealId={transition.mealId}
-          date={date}
-          onBack={onBack}
-          panelTranslateY={panelTranslateY}
-          heroOpacity={heroOpacity}
-        />
-      </Animated.View>
-    </>
-  );
-}
-
-
 export default function NutritionScreen() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [calendarVisible, setCalendarVisible] = useState(false);
@@ -316,15 +172,12 @@ export default function NutritionScreen() {
   const [loadingGoals, setLoadingGoals] = useState(true);
   const [tipIndex, setTipIndex] = useState(0);
 
-  // Meal open / close transition
-  const rootRef = useRef<ViewRef>(null);
-  const cardRefs = useRef<Record<string, ViewRef | null>>({});
-  const [rootSize, setRootSize] = useState({
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT,
-  });
-  const [transition, setTransition] = useState<MealTransition | null>(null);
-  const progress = useRef(new Animated.Value(0)).current;
+  const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
+  const [detailsVisible, setDetailsVisible] = useState(false);
+
+  const slideAnim = useRef(
+    new Animated.Value(SCREEN_HEIGHT)
+  ).current;
 
   const tipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -460,55 +313,34 @@ export default function NutritionScreen() {
     setTipIndex(safeIndex);
   };
 
-  // Open: measure the pressed card and expand it to full screen
+  // Open meal details with slow slide-up animation
   const openMeal = (meal: Meal) => {
-    if (transition) return;
-  
-    const card = cardRefs.current[meal.id];
-    const root = rootRef.current;
-  
-    if (!card || !root) return;
-  
-    root.measureInWindow((rootX, rootY) => {
-      card.measureInWindow((x, y, width, height) => {
-        progress.stopAnimation();
-        progress.setValue(0);
-  
-        setTransition({
-          mealId: meal.id,
-          rect: {
-            x: x - rootX,
-            y: y - rootY,
-            width,
-            height,
-          },
-          gradient: meal.gradient,
-          image: meal.image,
-        });
-  
-        requestAnimationFrame(() => {
-          Animated.timing(progress, {
-            toValue: 1,
-            duration: OPEN_DURATION,
-            easing: Easing.bezier(0.22, 1, 0.36, 1),
-            useNativeDriver: false,
-          }).start();
-        });
-      });
+    setSelectedMeal(meal);
+    setDetailsVisible(true);
+
+    slideAnim.setValue(SCREEN_HEIGHT);
+
+    requestAnimationFrame(() => {
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 700,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
     });
   };
-  // Close: play the same animation in reverse, then remove the overlay
+
+  // Close meal details with smooth slide-down animation
   const closeMeal = () => {
-    progress.stopAnimation();
-  
-    Animated.timing(progress, {
-      toValue: 0,
-      duration: CLOSE_DURATION,
-      easing: Easing.bezier(0.4, 0, 0.2, 1),
-      useNativeDriver: false,
+    Animated.timing(slideAnim, {
+      toValue: SCREEN_HEIGHT,
+      duration: 500,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
     }).start(({ finished }) => {
       if (finished) {
-        setTransition(null);
+        setDetailsVisible(false);
+        setSelectedMeal(null);
       }
     });
   };
@@ -551,12 +383,7 @@ export default function NutritionScreen() {
   );
 
   return (
-    <View
-      ref={rootRef}
-      collapsable={false}
-      style={styles.root}
-      onLayout={(e) => setRootSize(e.nativeEvent.layout)}
-    >
+    <View style={styles.root}>
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" />
 
@@ -719,7 +546,7 @@ export default function NutritionScreen() {
                   <Flame size={19} color={PRIMARY} />
                 </View>
 
-                <Text style={styles.summaryTitle}>Nutrition Summary</Text>
+                <Text style={styles.summaryTitle}>Nutrition History</Text>
               </View>
             </View>
 
@@ -817,10 +644,6 @@ export default function NutritionScreen() {
               {meals.map((meal) => (
                 <Pressable
                   key={meal.id}
-                  ref={(r) => {
-                    cardRefs.current[meal.id] = r;
-                  }}
-                  collapsable={false}
                   onPress={() => openMeal(meal)}
                   style={[styles.mealShadow, { shadowColor: meal.glow }]}
                 >
@@ -951,14 +774,22 @@ export default function NutritionScreen() {
         </ScrollView>
       </SafeAreaView>
 
-      {transition && (
-        <MealTransitionOverlay
-          transition={transition}
-          progress={progress}
-          size={rootSize}
-          date={selectedDateKey}
-          onBack={closeMeal}
-        />
+      {/* Meal Details - Custom Slow Slide Animation */}
+      {detailsVisible && selectedMeal && (
+        <Animated.View
+          style={[
+            styles.mealDetailsOverlay,
+            {
+              transform: [{ translateY: slideAnim }],
+            },
+          ]}
+        >
+          <MealDetailsScreen
+            mealId={selectedMeal.id}
+            date={selectedDateKey}
+            onBack={closeMeal}
+          />
+        </Animated.View>
       )}
     </View>
   );
@@ -972,6 +803,13 @@ const styles = StyleSheet.create({
 
   container: {
     flex: 1,
+    backgroundColor: Colors.light.background,
+  },
+
+  mealDetailsOverlay: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 100,
+    elevation: 100,
     backgroundColor: Colors.light.background,
   },
 
@@ -1317,7 +1155,6 @@ const styles = StyleSheet.create({
   mealScrollContent: {
     paddingTop: 36,
     paddingBottom: 30,
-    paddingRight: 15,
     alignItems: "stretch",
   },
 
