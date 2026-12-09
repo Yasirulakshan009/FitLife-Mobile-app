@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   View,
@@ -28,6 +27,7 @@ import {
 
 import HomeScreen from "../screens/home/HomeScreen";
 import NutritionScreen from "../screens/nutrition/NutritionScreen";
+import FoodScannerScreen from "../screens/food-scanner/FoodScannerScreen";
 
 import { Colors } from "../theme/colors";
 import { Spacing } from "../theme/spacing";
@@ -59,10 +59,6 @@ const TAB_ICONS: Record<string, React.ComponentType<any>> = {
   Profile: UserCircle,
 };
 
-
-function ScanScreen() {
-  return <PlaceholderScreen title="Food Scanner" />;
-}
 
 function BodyScreen() {
   return <PlaceholderScreen title="3D Body Avatar" />;
@@ -210,7 +206,7 @@ export default function MainTabNavigator() {
         )}
       </Tab.Screen>
 
-      <Tab.Screen name="Scan" component={ScanScreen} />
+      <Tab.Screen name="Scan" component={FoodScannerScreen} />
       <Tab.Screen name="Body" component={BodyScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
