@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -160,7 +159,9 @@ type NutritionScreenProps = {
   onMealDetailsVisibilityChange: (visible: boolean) => void;
 };
 
-export default function NutritionScreen({ onMealDetailsVisibilityChange }: NutritionScreenProps) {
+export default function NutritionScreen({
+  onMealDetailsVisibilityChange,
+}: NutritionScreenProps) {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
@@ -179,9 +180,7 @@ export default function NutritionScreen({ onMealDetailsVisibilityChange }: Nutri
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [detailsVisible, setDetailsVisible] = useState(false);
 
-  const slideAnim = useRef(
-    new Animated.Value(SCREEN_HEIGHT)
-  ).current;
+  const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
 
   const tipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -320,15 +319,15 @@ export default function NutritionScreen({ onMealDetailsVisibilityChange }: Nutri
   const openMeal = (meal: Meal) => {
     setSelectedMeal(meal);
     setDetailsVisible(true);
-  
+
     onMealDetailsVisibilityChange(true);
-  
+
     slideAnim.setValue(SCREEN_HEIGHT);
-  
+
     requestAnimationFrame(() => {
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 700,
+        duration: 600,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start();
@@ -338,14 +337,14 @@ export default function NutritionScreen({ onMealDetailsVisibilityChange }: Nutri
   const closeMeal = () => {
     Animated.timing(slideAnim, {
       toValue: SCREEN_HEIGHT,
-      duration: 500,
+      duration: 300,
       easing: Easing.in(Easing.cubic),
       useNativeDriver: true,
     }).start(({ finished }) => {
       if (finished) {
         setDetailsVisible(false);
         setSelectedMeal(null);
-  
+
         onMealDetailsVisibilityChange(false);
       }
     });
@@ -437,10 +436,7 @@ export default function NutritionScreen({ onMealDetailsVisibilityChange }: Nutri
                 onPress={() => changeSelectedDate(1)}
                 disabled={isToday}
               >
-                <ChevronRight
-                  size={19}
-                  color={isToday ? "#B9BED8" : PRIMARY}
-                />
+                <ChevronRight size={19} color={isToday ? "#B9BED8" : PRIMARY} />
               </Pressable>
             </View>
           </View>
