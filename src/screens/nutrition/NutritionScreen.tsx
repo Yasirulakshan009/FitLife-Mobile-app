@@ -11,8 +11,6 @@ import {
   Dimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
-  Animated,
-  Easing,
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -109,7 +107,6 @@ const CONSUMED_COLOR = "#E85E9B";
 const GOAL_COLOR = "#4A55D6";
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
-const SCREEN_HEIGHT = Dimensions.get("window").height;
 const TIP_CARD_WIDTH = SCREEN_WIDTH - 40;
 
 const nutritionTips: NutritionTip[] = [
@@ -179,8 +176,6 @@ export default function NutritionScreen({
 
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [detailsVisible, setDetailsVisible] = useState(false);
-
-  const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
 
   const tipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -319,35 +314,13 @@ export default function NutritionScreen({
   const openMeal = (meal: Meal) => {
     setSelectedMeal(meal);
     setDetailsVisible(true);
-
     onMealDetailsVisibilityChange(true);
-
-    slideAnim.setValue(SCREEN_HEIGHT);
-
-    requestAnimationFrame(() => {
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 600,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    });
   };
 
   const closeMeal = () => {
-    Animated.timing(slideAnim, {
-      toValue: SCREEN_HEIGHT,
-      duration: 300,
-      easing: Easing.in(Easing.cubic),
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished) {
-        setDetailsVisible(false);
-        setSelectedMeal(null);
-
-        onMealDetailsVisibilityChange(false);
-      }
-    });
+    setDetailsVisible(false);
+    setSelectedMeal(null);
+    onMealDetailsVisibilityChange(false);
   };
 
   const consumedCalories = 0;
@@ -399,7 +372,6 @@ export default function NutritionScreen({
           <View style={styles.header}>
             <View>
               <Text style={styles.headerSubtitle}>YOUR DAILY NUTRITION</Text>
-
               <Text style={styles.headerTitle}>Food Diary</Text>
             </View>
 
@@ -419,7 +391,6 @@ export default function NutritionScreen({
                 }}
               >
                 <CalendarDays size={20} color={PRIMARY} />
-
                 <Text style={styles.headerDateText}>
                   {selectedDate.toLocaleDateString("en-US", {
                     month: "short",
@@ -626,7 +597,6 @@ export default function NutritionScreen({
             <View style={styles.sectionHeader}>
               <View>
                 <Text style={styles.sectionTitle}>Today's Meals</Text>
-
                 <Text style={styles.sectionSubtitle}>
                   Track your daily food intake
                 </Text>
@@ -741,13 +711,11 @@ export default function NutritionScreen({
                 <View key={index} style={styles.tipItemWrapper}>
                   <View style={styles.tipCard}>
                     <Text style={styles.tipNumber}>TIP 0{index + 1} / 04</Text>
-
                     <Text style={styles.tipCardTitle}>{tip.title}</Text>
-
-                    <Text style={styles.tipDescription}>{tip.description}</Text>
-
+                    <Text style={styles.tipDescription}>
+                      {tip.description}
+                    </Text>
                     <View style={styles.tipDivider} />
-
                     <Text style={styles.tipExamples}>{tip.examples}</Text>
                   </View>
 
@@ -776,22 +744,12 @@ export default function NutritionScreen({
         </ScrollView>
       </SafeAreaView>
 
-      {/* Meal Details - Custom Slow Slide Animation */}
       {detailsVisible && selectedMeal && (
-        <Animated.View
-          style={[
-            styles.mealDetailsOverlay,
-            {
-              transform: [{ translateY: slideAnim }],
-            },
-          ]}
-        >
-          <MealDetailsScreen
-            mealId={selectedMeal.id}
-            date={selectedDateKey}
-            onBack={closeMeal}
-          />
-        </Animated.View>
+        <MealDetailsScreen
+          mealId={selectedMeal.id}
+          date={selectedDateKey}
+          onBack={closeMeal}
+        />
       )}
     </View>
   );
@@ -805,13 +763,6 @@ const styles = StyleSheet.create({
 
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
-  },
-
-  mealDetailsOverlay: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 100,
-    elevation: 100,
     backgroundColor: Colors.light.background,
   },
 

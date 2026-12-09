@@ -42,7 +42,6 @@ export const HERO_RADIUS = 80;
 
 const TEXT_DARK = "#20233A";
 const BLUE = "#5F7CEA";
-const RED = "#E45C69";
 
 const meals: Record<string, MealInfo> = {
   breakfast: {
@@ -126,7 +125,6 @@ export default function MealDetailsScreen({ mealId, date, onBack }: Props) {
   const insets = useSafeAreaInsets();
 
   const [foodItems, setFoodItems] = useState<FoodItem[]>(initialFoodItems);
-
   const [showAddFoodScreen, setShowAddFoodScreen] = useState(false);
 
   const [selectedFoodIndex, setSelectedFoodIndex] = useState<number | null>(
@@ -202,7 +200,7 @@ export default function MealDetailsScreen({ mealId, date, onBack }: Props) {
       onRequestClose={onBack}
     >
       <View style={styles.container}>
-        <StatusBar barStyle={selectedFood ? "dark-content" : "light-content"} />
+        <StatusBar barStyle="dark-content" />
 
         <Pressable
           style={[styles.backButton, { top: insets.top + 12 }]}
@@ -216,6 +214,7 @@ export default function MealDetailsScreen({ mealId, date, onBack }: Props) {
           showsVerticalScrollIndicator={false}
           bounces={false}
           scrollEnabled={!showAddFoodScreen && !selectedFood}
+          contentInsetAdjustmentBehavior="never"
         >
           <Hero image={meal.image} />
 
@@ -358,7 +357,7 @@ const styles = StyleSheet.create({
 
   heroImage: {
     width: "100%",
-    height: "90%",
+    height: "100%",
     alignSelf: "center",
   },
 

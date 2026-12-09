@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   Pressable,
+  Modal,
   useWindowDimensions,
 } from "react-native";
 
@@ -17,17 +18,11 @@ import Svg, { Path } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { ScanLine } from "lucide-react-native";
-
-import {
-  BookOpen,
-  AppleLogo,
-  Person,
-  UserCircle,
-} from "phosphor-react-native";
+import { BookOpen, AppleLogo, Person, UserCircle } from "phosphor-react-native";
 
 import HomeScreen from "../screens/home/HomeScreen";
 import NutritionScreen from "../screens/nutrition/NutritionScreen";
-import FoodScannerScreen from "../screens/food-scanner/FoodScannerScreen";
+import CustomCameraScreen from "../screens/food-scanner/CustomCameraScreen";
 
 import { Colors } from "../theme/colors";
 import { Spacing } from "../theme/spacing";
@@ -51,6 +46,7 @@ const SHOULDER_WIDTH = 85;
 const BOWL_ANGLE = 56;
 
 const NOTCH_R = SCAN_SIZE / 2 + GAP;
+const SCAN_SLOT = NOTCH_R * 2 + 24;
 
 const TAB_ICONS: Record<string, React.ComponentType<any>> = {
   Home: BookOpen,
@@ -58,7 +54,6 @@ const TAB_ICONS: Record<string, React.ComponentType<any>> = {
   Body: Person,
   Profile: UserCircle,
 };
-
 
 function BodyScreen() {
   return <PlaceholderScreen title="3D Body Avatar" />;
@@ -116,9 +111,39 @@ function buildBarPath(W: number, H: number) {
 function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const [showCamera, setShowCamera] = useState(false);
 
   const totalHeight = BAR_HEIGHT + insets.bottom;
   const path = buildBarPath(width, totalHeight);
+
+  const leftRoutes = state.routes.filter(
+    (route) => route.name === "Home" || route.name === "Nutrition"
+  );
+
+  const rightRoutes = state.routes.filter(
+    (route) => route.name === "Body" || route.name === "Profile"
+  );
+
+  const renderTab = (route: (typeof state.routes)[number]) => {
+    const Icon = TAB_ICONS[route.name];
+
+    if (!Icon) return null;
+
+    const isActive = state.routes[state.index]?.key === route.key;
+
+    return (
+      <Pressable
+        key={route.key}
+        onPress={() => navigation.navigate(route.name)}
+        style={styles.tabItem}
+      >
+        <View style={styles.iconWrap}>
+          {isActive && <View style={styles.activeDot} />}
+          <Icon size={30} color={ICON_COLOR} weight="regular" />
+        </View>
+      </Pressable>
+    );
+  };
 
   return (
     <View style={[styles.tabBar, { height: totalHeight }]}>
@@ -132,39 +157,15 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
       </Svg>
 
       <View style={[styles.row, { height: BAR_HEIGHT }]}>
-        {state.routes.map((route, index) => {
-          const isScan = route.name === "Scan";
+        <View style={styles.tabGroup}>{leftRoutes.map(renderTab)}</View>
 
-          if (isScan) {
-            return <View key={route.key} style={styles.tabItem} />;
-          }
+        <View style={styles.scanSlot} />
 
-          const Icon = TAB_ICONS[route.name];
-
-          return (
-            <Pressable
-              key={route.key}
-              onPress={() => navigation.navigate(route.name)}
-              style={styles.tabItem}
-            >
-              <View style={styles.iconWrap}>
-                {state.index === index && (
-                  <View style={styles.activeDot} />
-                )}
-
-                <Icon
-                  size={30}
-                  color={ICON_COLOR}
-                  weight="regular"
-                />
-              </View>
-            </Pressable>
-          );
-        })}
+        <View style={styles.tabGroup}>{rightRoutes.map(renderTab)}</View>
       </View>
 
       <Pressable
-        onPress={() => navigation.navigate("Scan")}
+        onPress={() => setShowCamera(true)}
         style={({ pressed }) => [
           styles.scanCircle,
           { left: width / 2 - SCAN_SIZE / 2 },
@@ -180,6 +181,21 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
           <ScanLine size={30} color="#FFFFFF" strokeWidth={2.5} />
         </LinearGradient>
       </Pressable>
+
+      <Modal
+        visible={showCamera}
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => setShowCamera(false)}
+      >
+        <CustomCameraScreen
+          onClose={() => setShowCamera(false)}
+          onPhotoCaptured={(uri) => {
+            console.log("Captured image:", uri);
+            setShowCamera(false);
+          }}
+        />
+      </Modal>
     </View>
   );
 }
@@ -189,9 +205,7 @@ export default function MainTabNavigator() {
 
   return (
     <Tab.Navigator
-      tabBar={(props) =>
-        hideTabBar ? null : <CustomTabBar {...props} />
-      }
+      tabBar={(props) => (hideTabBar ? null : <CustomTabBar {...props} />)}
       screenOptions={{
         headerShown: false,
       }}
@@ -200,14 +214,12 @@ export default function MainTabNavigator() {
 
       <Tab.Screen name="Nutrition">
         {() => (
-          <NutritionScreen
-            onMealDetailsVisibilityChange={setHideTabBar}
-          />
+          <NutritionScreen onMealDetailsVisibilityChange={setHideTabBar} />
         )}
       </Tab.Screen>
 
-      <Tab.Screen name="Scan" component={FoodScannerScreen} />
       <Tab.Screen name="Body" component={BodyScreen} />
+
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
@@ -247,9 +259,18 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-around",
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: 12,
     paddingTop: 6,
+  },
+
+  tabGroup: {
+    flex: 1,
+    height: "100%",
+    flexDirection: "row",
+  },
+
+  scanSlot: {
+    width: SCAN_SLOT,
   },
 
   tabItem: {
@@ -257,7 +278,7 @@ const styles = StyleSheet.create({
     height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    marginTop:10,
+    marginTop: 10,
   },
 
   iconWrap: {

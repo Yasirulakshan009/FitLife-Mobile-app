@@ -47,6 +47,8 @@ const eatenImage = require("../../assets/images/nutrition/eaten.webp");
 const goalImage = require("../../assets/images/nutrition/daily-goal.webp");
 const bodyAvatarImage = require("../../assets/images/body-avatar-3d.webp");
 
+import FoodScannerScreen from "../food-scanner/FoodScannerScreen";
+
 interface NutritionGoals {
   dailyCalories: number;
   protein: number;
@@ -75,7 +77,7 @@ interface QuickAction {
 const quickActions: QuickAction[] = [
   {
     title: "Food Scanner",
-    subtitle: "Scan your meals",
+    subtitle: "View Food Scanner page details",
     color: "#FF8FB1",
     secondColor: "#FF4F85",
     glow: "#FF5C8D",
@@ -129,21 +131,16 @@ function formatTime(date: Date) {
   });
 }
 
-// BMI category colors are UI-related, so they remain in HomeScreen.
 function getBMICategoryColor(category: string) {
   switch (category) {
     case "Underweight":
       return "#E49A43";
-
     case "Normal Weight":
       return "#35A77A";
-
     case "Overweight":
       return "#E49A43";
-
     case "Obese":
       return "#E05C68";
-
     default:
       return "#8A8FA8";
   }
@@ -214,6 +211,7 @@ function WaterBottle({ progress }: { progress: number }) {
 }
 
 export default function HomeScreen() {
+  const [showFoodScanner, setShowFoodScanner] = useState(false);
   const navigation = useNavigation<any>();
   const user = auth.currentUser;
   const userName = user?.displayName || "User";
@@ -228,7 +226,6 @@ export default function HomeScreen() {
   const [loadingGoals, setLoadingGoals] = useState(true);
   const [goalsError, setGoalsError] = useState(false);
 
-  // Meal tracking will be connected later.
   const [consumedCalories] = useState(0);
   const [consumedProtein] = useState(0);
   const [consumedCarbs] = useState(0);
@@ -237,7 +234,6 @@ export default function HomeScreen() {
   const [consumedWater, setConsumedWater] = useState(0);
   const [lastDrink, setLastDrink] = useState<Date | null>(null);
 
-  // Load user data from Firestore
   useEffect(() => {
     if (!user) {
       setLoadingGoals(false);
@@ -296,7 +292,6 @@ export default function HomeScreen() {
     return unsubscribe;
   }, [user?.uid]);
 
-  // Nutrition goals
   const calorieGoal = nutritionGoals?.dailyCalories || 0;
 
   const calorieProgress =
@@ -306,7 +301,6 @@ export default function HomeScreen() {
 
   const remainingCalories = Math.max(calorieGoal - consumedCalories, 0);
 
-  // Water goal comes directly from Nutrition Calculator.
   const waterGoal = nutritionGoals?.dailyWater || 0;
 
   const waterProgress =
@@ -316,7 +310,6 @@ export default function HomeScreen() {
 
   const goalReached = waterGoal > 0 && waterRemaining === 0;
 
-  // BMI calculation comes from bodyCalculator.ts
   const bmi = useMemo(() => {
     if (!personalDetails) return null;
 
@@ -327,14 +320,11 @@ export default function HomeScreen() {
     return calculateBMI(personalDetails.currentWeight, personalDetails.height);
   }, [personalDetails]);
 
-  // BMI category comes from bodyCalculator.ts
   const bmiCategory = bmi !== null ? getBMICategory(bmi) : null;
 
-  // BMI category color is handled by HomeScreen UI.
   const bmiCategoryColor =
     bmiCategory !== null ? getBMICategoryColor(bmiCategory) : "#8A8FA8";
 
-  // Body fat calculation comes from bodyCalculator.ts
   const bodyFat = useMemo(() => {
     if (bmi === null || !personalDetails) {
       return null;
@@ -407,19 +397,20 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
+      <FoodScannerScreen
+        visible={showFoodScanner}
+        onClose={() => setShowFoodScanner(false)}
+      />
       <StatusBar barStyle="dark-content" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Header */}
         <View style={styles.header}>
           <View>
             <Text style={styles.greeting}>{getGreeting()}</Text>
-
             <Text style={styles.userName}>{userName}</Text>
-
             <Text style={styles.headerSubtitle}>
               Let's take care of your body today.
             </Text>
@@ -430,7 +421,6 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        {/* Daily Nutrition */}
         <GlassCard style={styles.nutritionCard}>
           <View style={styles.nutritionHeader}>
             <Text style={styles.nutritionTitle}>Daily Nutrition</Text>
@@ -560,11 +550,9 @@ export default function HomeScreen() {
           </View>
         </GlassCard>
 
-        {/* Quick Actions */}
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Quick Actions</Text>
-
             <Text style={styles.sectionSubtitle}>Explore FitLife</Text>
           </View>
         </View>
@@ -579,7 +567,7 @@ export default function HomeScreen() {
               ]}
               onPress={() => {
                 if (item.title === "Food Scanner") {
-                  navigation.navigate("Camera");
+                  setShowFoodScanner(true);
                 }
               }}
             >
@@ -602,7 +590,6 @@ export default function HomeScreen() {
 
                   <View>
                     <Text style={styles.actionTitle}>{item.title}</Text>
-
                     <Text style={styles.actionSubtitle}>{item.subtitle}</Text>
                   </View>
 
@@ -625,13 +612,11 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        {/* Water */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Water</Text>
 
           <View style={styles.linkRow}>
             <Droplets size={17} color="#536FE0" />
-
             <Text style={styles.linkText}>Today</Text>
           </View>
         </View>
@@ -714,7 +699,6 @@ export default function HomeScreen() {
 
         <View style={styles.sectionGap} />
 
-        {/* Body Measurement */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Body measurement</Text>
         </View>
@@ -789,7 +773,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: Spacing.xl,
     paddingTop: 55,
-    paddingBottom: 120,
+    paddingBottom: 100,
   },
 
   header: {
@@ -833,7 +817,6 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
 
-  // Daily Nutrition
   nutritionCard: {
     marginBottom: Spacing.xxl,
     borderRadius: 10,
@@ -1009,7 +992,6 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_500Medium",
   },
 
-  // Section Headers
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1047,7 +1029,6 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_500Medium",
   },
 
-  // Quick Actions
   actionGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1133,7 +1114,6 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
 
-  // Water
   waterCard: {
     borderRadius: 10,
     borderTopRightRadius: 70,
@@ -1236,7 +1216,6 @@ const styles = StyleSheet.create({
     opacity: 0.35,
   },
 
-  // Water Bottle
   bottleArea: {
     width: 84,
     height: 190,
@@ -1374,7 +1353,6 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_500Medium",
   },
 
-  // Body Measurement
   measurementWrapper: {
     position: "relative",
     overflow: "visible",
@@ -1468,7 +1446,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  // Common
   pressed: {
     opacity: 0.92,
     transform: [{ scale: 0.97 }],
