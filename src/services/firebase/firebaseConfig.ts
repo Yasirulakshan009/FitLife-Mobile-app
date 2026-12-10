@@ -1,11 +1,7 @@
 import { initializeApp } from "firebase/app";
-
 import * as FirebaseAuth from "firebase/auth";
-
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
 import { getFirestore } from "firebase/firestore";
-
 
 const firebaseConfig = {
   apiKey: "AIzaSyBqR946YgIiBxytzhwUAMjljfNQV2SRryg",

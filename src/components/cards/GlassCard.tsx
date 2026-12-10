@@ -1,3 +1,4 @@
+
 import React from "react";
 import {
   View,
@@ -7,7 +8,6 @@ import {
 } from "react-native";
 import { BlurView } from "expo-blur";
 
-import { Colors } from "../../theme/colors";
 import { Spacing, Radius } from "../../theme/spacing";
 
 interface GlassCardProps {
@@ -40,18 +40,20 @@ const styles = StyleSheet.create({
   wrapper: {
     borderRadius: Radius.large,
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: Colors.light.glassBorder,
-    backgroundColor: Colors.light.glass,
 
-    shadowColor: "#5B6FE0",
+    backgroundColor: "rgba(255,255,255,0.78)",
+
+    borderWidth: 1.2,
+    borderColor: "rgba(255,255,255,0.95)",
+
+    shadowColor: "#6574C8",
     shadowOffset: {
       width: 0,
-      height: 6,
+      height: 5,
     },
-    shadowOpacity: 0.4,
-    shadowRadius: 15,
-    elevation: 4,
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 3,
   },
 
   glass: {
@@ -61,6 +63,6 @@ const styles = StyleSheet.create({
 
   content: {
     padding: Spacing.xl,
-    backgroundColor: "rgba(255,255,255,0.42)",
+    backgroundColor: "rgba(255,255,255,0.35)",
   },
 });

@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -61,6 +62,7 @@ interface PersonalDetails {
   age: number;
   height: number;
   currentWeight: number;
+  targetWeight: number;
   gender: "Male" | "Female" | "Other";
 }
 
@@ -269,6 +271,7 @@ export default function HomeScreen() {
               height: Number(details.height) || 0,
               currentWeight:
                 Number(details.currentWeight ?? details.weight) || 0,
+              targetWeight: Number(details.targetWeight) || 0,
               gender: details.gender,
             });
           } else {
@@ -462,7 +465,7 @@ export default function HomeScreen() {
                 <View style={styles.goalIndicator} />
 
                 <View>
-                  <Text style={styles.calorieLabel}>Daily Goal</Text>
+                  <Text style={styles.calorieLabel}>Target Weight</Text>
 
                   <View style={styles.calorieValueRow}>
                     <Image
@@ -474,12 +477,14 @@ export default function HomeScreen() {
                     <Text style={styles.goalValue}>
                       {loadingGoals
                         ? "..."
-                        : goalsError || !nutritionGoals
+                        : goalsError ||
+                          !personalDetails ||
+                          personalDetails.targetWeight <= 0
                         ? "--"
-                        : calorieGoal.toLocaleString()}
+                        : personalDetails.targetWeight}
                     </Text>
 
-                    <Text style={styles.calorieUnit}>kcal</Text>
+                    <Text style={styles.calorieUnit}>kg</Text>
                   </View>
                 </View>
               </View>

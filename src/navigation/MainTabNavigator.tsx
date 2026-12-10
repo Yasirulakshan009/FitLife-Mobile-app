@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 
-import { ScanLine } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 
 import {
   BookOpen,
@@ -33,6 +33,7 @@ import * as ImagePicker from "expo-image-picker";
 
 import HomeScreen from "../screens/home/HomeScreen";
 import NutritionScreen from "../screens/nutrition/NutritionScreen";
+import ProfileScreen from "../screens/profile/ProfileScreen";
 
 import { Colors } from "../theme/colors";
 import { Spacing } from "../theme/spacing";
@@ -69,9 +70,6 @@ function BodyScreen() {
   return <PlaceholderScreen title="3D Body Avatar" />;
 }
 
-function ProfileScreen() {
-  return <PlaceholderScreen title="Profile" />;
-}
 
 function PlaceholderScreen({ title }: { title: string }) {
   return (
@@ -254,7 +252,6 @@ function CustomTabBar({
         </View>
       </View>
 
-      {/* Original Phone Camera Button */}
       <Pressable
         onPress={handleNativeCamera}
         style={({ pressed }) => [
@@ -273,10 +270,10 @@ function CustomTabBar({
           end={{ x: 1, y: 1 }}
           style={styles.scanGradient}
         >
-          <ScanLine
-            size={30}
+          <Plus
+            size={40}
             color="#FFFFFF"
-            strokeWidth={2.5}
+            strokeWidth={2}
           />
         </LinearGradient>
       </Pressable>

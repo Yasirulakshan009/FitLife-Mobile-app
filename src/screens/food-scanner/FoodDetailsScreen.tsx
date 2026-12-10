@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import {
   View,
@@ -18,12 +19,11 @@ import {
   ArrowLeft,
   Camera,
   Check,
-  Droplet,
-  Drumstick,
-  Flame,
   ScanLine,
-  Wheat,
 } from "lucide-react-native";
+
+import { Colors } from "../../theme/colors";
+import GlassCard from "../../components/cards/GlassCard";
 
 type MealType = {
   id: string;
@@ -31,8 +31,8 @@ type MealType = {
   gradient: readonly [string, string];
 };
 
-const PRIMARY = "#4A55D6";
-const BACKGROUND = "#E6E8F2";
+const PRIMARY = Colors.light.primary;
+const BACKGROUND = Colors.light.background;
 const TEXT_DARK = "#20233A";
 const TEXT_MUTED = "#8A8FA5";
 
@@ -69,21 +69,15 @@ const detectedFoods = [
 const macros = [
   {
     label: "PROTEIN",
-    Icon: Drumstick,
-    color: "#E94F87",
-    background: "#FFE9F0",
+    image: require("../../assets/images/nutrition/protein.webp"),
   },
   {
     label: "CARBS",
-    Icon: Wheat,
-    color: "#E99A49",
-    background: "#FFF1DF",
+    image: require("../../assets/images/nutrition/carbs.webp"),
   },
   {
     label: "FAT",
-    Icon: Droplet,
-    color: "#2FA37A",
-    background: "#E2F6EE",
+    image: require("../../assets/images/nutrition/fat.webp"),
   },
 ];
 
@@ -111,6 +105,30 @@ export default function FoodDetailsScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
 
+      <View
+        style={[
+          styles.fixedHeader,
+          { paddingTop: insets.top + 8 },
+        ]}
+      >
+        <Pressable
+          style={({ pressed }) => [
+            styles.backButton,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => navigation.goBack()}
+        >
+          <ArrowLeft size={22} color={TEXT_DARK} strokeWidth={2.5} />
+        </Pressable>
+
+        <View style={styles.headerTitle}>
+          <ScanLine size={15} color={PRIMARY} />
+          <Text style={styles.headerText}>FOOD SCAN</Text>
+        </View>
+
+        <View style={styles.headerSpace} />
+      </View>
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         bounces={false}
@@ -118,23 +136,73 @@ export default function FoodDetailsScreen() {
           paddingBottom: insets.bottom + 25,
         }}
       >
-        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-          <Pressable
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-          >
-            <ArrowLeft size={22} color={TEXT_DARK} strokeWidth={2.5} />
-          </Pressable>
+        <View style={styles.mainCardWrapper}>
+          <GlassCard style={styles.mainCard}>
+            <View style={styles.cardContent}>
+              <View style={styles.foodHeader}>
+                <Text style={styles.sectionTitle}>Detected Foods</Text>
 
-          <View style={styles.headerTitle}>
-            <ScanLine size={15} color={PRIMARY} />
-            <Text style={styles.headerText}>FOOD SCAN</Text>
-          </View>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countText}>
+                    {detectedFoods.length} items
+                  </Text>
+                </View>
+              </View>
 
-          <View style={styles.headerSpace} />
-        </View>
+              <View style={styles.foodContainer}>
+                {detectedFoods.map((food, index) => (
+                  <View key={food.name} style={styles.foodItem}>
+                    <Text style={styles.foodName}>{food.name}</Text>
 
-        <View style={styles.mainCard}>
+                    <Text style={styles.foodAmount}>{food.amount}</Text>
+
+                    {index !== detectedFoods.length - 1 && (
+                      <View style={styles.foodDivider} />
+                    )}
+                  </View>
+                ))}
+              </View>
+
+              <View>
+                <View style={styles.calorieBlock}>
+                  <View style={styles.calorieRow}>
+                    <Image
+                      source={require("../../assets/images/nutrition/calories.webp")}
+                      style={styles.calorieImage}
+                      resizeMode="contain"
+                    />
+
+                    <Text style={styles.calorieValue}>--</Text>
+                  </View>
+
+                  <Text style={styles.calorieLabel}>Calories</Text>
+                </View>
+
+                <View style={styles.macroRow}>
+                  {macros.map(({ label, image }) => (
+                    <View key={label} style={styles.macroItem}>
+                      <View
+                        style={[
+                          styles.macroIcon,
+                        ]}
+                      >
+                        <Image
+                          source={image}
+                          style={styles.macroImage}
+                          resizeMode="contain"
+                        />
+                      </View>
+
+                      <Text style={styles.macroValue}>--</Text>
+
+                      <Text style={styles.macroLabel}>{label}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            </View>
+          </GlassCard>
+
           <View style={styles.photoWrapper}>
             <View style={styles.photoFrame}>
               {photoUri ? (
@@ -152,62 +220,6 @@ export default function FoodDetailsScreen() {
 
             <View style={styles.photoBadge}>
               <ScanLine size={12} color="#FFFFFF" />
-            </View>
-          </View>
-
-          <View style={styles.cardContent}>
-            <View style={styles.foodHeader}>
-              <Text style={styles.sectionTitle}>Detected Foods</Text>
-
-              <View style={styles.countBadge}>
-                <Text style={styles.countText}>
-                  {detectedFoods.length} items
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.foodContainer}>
-              {detectedFoods.map((food, index) => (
-                <View key={food.name} style={styles.foodItem}>
-                  <Text style={styles.foodName}>{food.name}</Text>
-
-                  <Text style={styles.foodAmount}>{food.amount}</Text>
-
-                  {index !== detectedFoods.length - 1 && (
-                    <View style={styles.foodDivider} />
-                  )}
-                </View>
-              ))}
-            </View>
-
-            <View>
-              <View style={styles.calorieBlock}>
-                <View style={styles.calorieRow}>
-                  <Flame size={26} color={PRIMARY} fill={PRIMARY} />
-                  <Text style={styles.calorieValue}>--</Text>
-                </View>
-
-                <Text style={styles.calorieLabel}>Calories</Text>
-              </View>
-
-              <View style={styles.macroRow}>
-                {macros.map(({ label, Icon, color, background }) => (
-                  <View key={label} style={styles.macroItem}>
-                    <View
-                      style={[
-                        styles.macroIcon,
-                        { backgroundColor: background },
-                      ]}
-                    >
-                      <Icon size={18} color={color} strokeWidth={2.3} />
-                    </View>
-
-                    <Text style={styles.macroValue}>--</Text>
-
-                    <Text style={styles.macroLabel}>{label}</Text>
-                  </View>
-                ))}
-              </View>
             </View>
           </View>
         </View>
@@ -278,7 +290,9 @@ export default function FoodDetailsScreen() {
               <Camera size={17} color={PRIMARY} strokeWidth={2.3} />
             </View>
 
-            <Text style={styles.glassButtonText}>Choose Another Photo</Text>
+            <Text style={styles.glassButtonText}>
+              Choose Another Photo
+            </Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -297,12 +311,14 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.985 }],
   },
 
-  header: {
+  fixedHeader: {
     paddingHorizontal: 22,
     paddingBottom: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    backgroundColor: BACKGROUND,
+    zIndex: 10,
   },
 
   backButton: {
@@ -333,17 +349,21 @@ const styles = StyleSheet.create({
     width: 42,
   },
 
-  mainCard: {
+  mainCardWrapper: {
     marginHorizontal: 17,
     marginTop: 68,
-    backgroundColor: "#FFFFFF",
+    position: "relative",
+  },
+
+  mainCard: {
     borderRadius: 27,
-    paddingBottom: 22,
-    shadowColor: "#66709A",
-    shadowOffset: { width: 0, height: 7 },
-    shadowOpacity: 0.1,
-    shadowRadius: 15,
-    elevation: 5,
+    padding: 0,
+  },
+
+  cardContent: {
+    paddingHorizontal: 0,
+    paddingTop: 57,
+    paddingBottom: 2,
   },
 
   photoWrapper: {
@@ -351,6 +371,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     top: -70,
     zIndex: 5,
+    elevation: 8,
   },
 
   photoFrame: {
@@ -392,11 +413,6 @@ const styles = StyleSheet.create({
     borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
-  },
-
-  cardContent: {
-    paddingHorizontal: 19,
-    paddingTop: 77,
   },
 
   sectionTitle: {
@@ -477,6 +493,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 
+  calorieImage: {
+    width: 36,
+    height: 36,
+  },
+
   calorieValue: {
     fontSize: 42,
     lineHeight: 50,
@@ -508,6 +529,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 8,
+  },
+
+  macroImage: {
+    width: 48,
+    height: 48,
   },
 
   macroValue: {

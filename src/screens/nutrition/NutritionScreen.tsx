@@ -30,6 +30,7 @@ import { Typography } from "../../theme/typography";
 import { auth, db } from "../../services/firebase/firebaseConfig";
 import { doc, onSnapshot } from "firebase/firestore";
 import MealDetailsScreen from "./MealDetailsScreen";
+import GlassCard from "../../components/cards/GlassCard";
 
 interface Meal {
   id: string;
@@ -512,7 +513,7 @@ export default function NutritionScreen({
             </View>
           )}
 
-          <View style={styles.summaryCard}>
+          <GlassCard style={styles.summaryCard}>
             <View style={styles.summaryHeader}>
               <View style={styles.summaryTitleContainer}>
                 <View style={styles.summaryIcon}>
@@ -591,7 +592,7 @@ export default function NutritionScreen({
               loadingGoals ? "..." : formatWater(goals.dailyWater),
               "#4B9CE2"
             )}
-          </View>
+          </GlassCard>
 
           <View style={styles.mealSection}>
             <View style={styles.sectionHeader}>
@@ -709,15 +710,13 @@ export default function NutritionScreen({
             >
               {nutritionTips.map((tip, index) => (
                 <View key={index} style={styles.tipItemWrapper}>
-                  <View style={styles.tipCard}>
+                  <GlassCard style={styles.tipCard}>
                     <Text style={styles.tipNumber}>TIP 0{index + 1} / 04</Text>
                     <Text style={styles.tipCardTitle}>{tip.title}</Text>
-                    <Text style={styles.tipDescription}>
-                      {tip.description}
-                    </Text>
+                    <Text style={styles.tipDescription}>{tip.description}</Text>
                     <View style={styles.tipDivider} />
                     <Text style={styles.tipExamples}>{tip.examples}</Text>
-                  </View>
+                  </GlassCard>
 
                   <Image
                     source={tip.image}
@@ -927,16 +926,10 @@ const styles = StyleSheet.create({
   },
 
   summaryCard: {
-    backgroundColor: Colors.light.surface,
     borderRadius: 10,
     borderTopRightRadius: 90,
-    padding: 18,
+    padding: 0,
     marginBottom: 24,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 3,
   },
 
   summaryHeader: {
@@ -1273,13 +1266,9 @@ const styles = StyleSheet.create({
   tipCard: {
     width: TIP_CARD_WIDTH,
     minHeight: 205,
-    padding: 19,
-    paddingTop: 17,
+    padding: 0,
     borderRadius: 10,
     borderTopRightRadius: 50,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E7E8F0",
     justifyContent: "center",
   },
 

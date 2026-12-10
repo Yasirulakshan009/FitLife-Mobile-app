@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+
+import React from "react";
 import {
   View,
   Text,
@@ -23,6 +24,7 @@ import {
 
 import { Colors } from "../../theme/colors";
 import { Spacing } from "../../theme/spacing";
+import GlassCard from "../../components/cards/GlassCard";
 
 type Props = {
   visible: boolean;
@@ -159,10 +161,7 @@ export default function FoodScannerScreen({
         <SafeAreaView style={styles.modalSurface} edges={["top"]}>
           <StatusBar barStyle="dark-content" />
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
-          >
+          <View style={styles.fixedHeader}>
             <Pressable
               onPress={onClose}
               style={({ pressed }) => [
@@ -173,7 +172,12 @@ export default function FoodScannerScreen({
               <ArrowLeft size={20} color={PRIMARY} strokeWidth={2.5} />
               <Text style={styles.backButtonText}>Back</Text>
             </Pressable>
+          </View>
 
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+          >
             <View style={styles.header}>
               <View>
                 <Text style={styles.eyebrow}>SMART NUTRITION</Text>
@@ -205,7 +209,7 @@ export default function FoodScannerScreen({
                 ]}
               >
                 <Camera size={20} color={PRIMARY} strokeWidth={2} />
-                <Text style={styles.glassButtonText}>Take Photo</Text>
+                <Text>Take Photo</Text>
               </Pressable>
 
               <Pressable
@@ -216,7 +220,7 @@ export default function FoodScannerScreen({
                 ]}
               >
                 <ImagePlus size={20} color={PRIMARY} strokeWidth={2} />
-                <Text style={styles.glassButtonText}>Gallery</Text>
+                <Text>Gallery</Text>
               </Pressable>
             </View>
 
@@ -232,7 +236,7 @@ export default function FoodScannerScreen({
                 <Text style={styles.sectionCaption}>PHOTO GUIDE</Text>
               </View>
 
-              <View style={styles.tipsCard}>
+              <GlassCard style={styles.tipsCard}>
                 {tips.map((tip, index) => (
                   <View key={tip.number}>
                     <View style={styles.tipItem}>
@@ -258,7 +262,7 @@ export default function FoodScannerScreen({
                     )}
                   </View>
                 ))}
-              </View>
+              </GlassCard>
             </View>
 
             <View style={styles.limitationSection}>
@@ -273,11 +277,13 @@ export default function FoodScannerScreen({
                 <AlertCircle size={22} color={DARK_PINK} />
               </View>
 
-              <View style={styles.limitationCard}>
+              <GlassCard style={styles.limitationCard}>
                 {limitations.map((item, index) => (
                   <View key={item.title}>
                     <View style={styles.limitationItem}>
-                      <Text style={styles.limitationHeading}>{item.title}</Text>
+                      <Text style={styles.limitationHeading}>
+                        {item.title}
+                      </Text>
 
                       <Text style={styles.limitationDescription}>
                         {item.description}
@@ -289,7 +295,7 @@ export default function FoodScannerScreen({
                     )}
                   </View>
                 ))}
-              </View>
+              </GlassCard>
             </View>
           </ScrollView>
         </SafeAreaView>
@@ -321,6 +327,14 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
 
+  fixedHeader: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: 5,
+    backgroundColor: Colors.light.background,
+    zIndex: 10,
+  },
+
   scrollContent: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
@@ -338,8 +352,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: Colors.light.glassBorder,
-    marginBottom: 20,
-    marginTop: 10,
   },
 
   backButtonText: {
@@ -430,12 +442,6 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
 
-  glassButtonText: {
-    color: PRIMARY,
-    fontSize: 14,
-    fontFamily: "Outfit_700Bold",
-  },
-
   pressed: {
     opacity: 0.75,
     transform: [{ scale: 0.97 }],
@@ -473,11 +479,8 @@ const styles = StyleSheet.create({
   },
 
   tipsCard: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 20,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: "#F3D6DF",
+    padding: 0,
   },
 
   tipItem: {
@@ -528,7 +531,7 @@ const styles = StyleSheet.create({
 
   tipDivider: {
     height: 1,
-    backgroundColor: "#F1E5EA",
+    backgroundColor: "rgba(82,107,137,0.12)",
     marginVertical: 8,
   },
 
@@ -537,12 +540,8 @@ const styles = StyleSheet.create({
   },
 
   limitationCard: {
-    backgroundColor: "#FFFFFF",
     borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 5,
-    borderWidth: 1,
-    borderColor: Colors.light.glassBorder,
+    padding: 0,
   },
 
   limitationItem: {
