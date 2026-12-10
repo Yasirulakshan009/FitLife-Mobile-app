@@ -16,6 +16,7 @@ import {
 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
+
 import {
   ArrowLeft,
   Mail,
@@ -44,6 +45,88 @@ import {
 import { auth, db } from "../../services/firebase/firebaseConfig";
 import { Colors } from "../../theme/colors";
 
+type PasswordInputProps = {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  visible: boolean;
+  onToggle: () => void;
+  placeholder: string;
+};
+
+type ActionButtonProps = {
+  title: string;
+  action: () => void;
+  color?: "blue" | "red";
+  loading: boolean;
+};
+
+const PasswordInput = ({
+  label,
+  value,
+  onChangeText,
+  visible,
+  onToggle,
+  placeholder,
+}: PasswordInputProps) => (
+  <View style={styles.inputGroup}>
+    <Text style={styles.inputLabel}>{label}</Text>
+
+    <View style={styles.inputContainer}>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        secureTextEntry={!visible}
+        placeholder={placeholder}
+        placeholderTextColor="#9296AA"
+        style={styles.input}
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+
+      <Pressable onPress={onToggle} style={styles.eyeButton}>
+        {visible ? (
+          <EyeOff size={19} color="#858BA1" />
+        ) : (
+          <Eye size={19} color="#858BA1" />
+        )}
+      </Pressable>
+    </View>
+  </View>
+);
+
+const ActionButton = ({
+  title,
+  action,
+  color = "blue",
+  loading,
+}: ActionButtonProps) => (
+  <Pressable
+    onPress={action}
+    disabled={loading}
+    style={({ pressed }) => [
+      styles.actionButton,
+      pressed && { opacity: 0.85 },
+      loading && { opacity: 0.7 },
+    ]}
+  >
+    <LinearGradient
+      colors={
+        color === "red"
+          ? ["#F0788D", "#D94B69"]
+          : ["#5965E8", "#414CC7"]
+      }
+      style={styles.actionGradient}
+    >
+      {loading ? (
+        <ActivityIndicator color="#FFFFFF" />
+      ) : (
+        <Text style={styles.actionButtonText}>{title}</Text>
+      )}
+    </LinearGradient>
+  </Pressable>
+);
+
 const ManageAccountScreen = () => {
   const navigation = useNavigation<any>();
 
@@ -70,6 +153,7 @@ const ManageAccountScreen = () => {
 
   useEffect(() => {
     const user = auth.currentUser;
+
     if (user?.email) {
       setCurrentEmail(user.email);
     }
@@ -103,9 +187,9 @@ const ManageAccountScreen = () => {
     return user;
   };
 
-  // CHANGE EMAIL
   const handleChangeEmail = async () => {
     const user = getCurrentUser();
+
     if (!user) return;
 
     const trimmedEmail = newEmail.trim().toLowerCase();
@@ -149,11 +233,19 @@ const ManageAccountScreen = () => {
     } catch (error: any) {
       console.log("Email update error:", error);
 
-      if (error.code === "auth/wrong-password" ||
-          error.code === "auth/invalid-credential") {
-        Alert.alert("Incorrect Password", "Your current password is incorrect.");
+      if (
+        error.code === "auth/wrong-password" ||
+        error.code === "auth/invalid-credential"
+      ) {
+        Alert.alert(
+          "Incorrect Password",
+          "Your current password is incorrect."
+        );
       } else if (error.code === "auth/email-already-in-use") {
-        Alert.alert("Email Already Used", "This email belongs to another account.");
+        Alert.alert(
+          "Email Already Used",
+          "This email belongs to another account."
+        );
       } else if (error.code === "auth/invalid-email") {
         Alert.alert("Invalid Email", "Please enter a valid email address.");
       } else {
@@ -164,7 +256,6 @@ const ManageAccountScreen = () => {
     }
   };
 
-  // CHANGE PASSWORD
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
       Alert.alert("Missing Details", "Please fill in all password fields.");
@@ -209,11 +300,19 @@ const ManageAccountScreen = () => {
     } catch (error: any) {
       console.log("Password update error:", error);
 
-      if (error.code === "auth/wrong-password" ||
-          error.code === "auth/invalid-credential") {
-        Alert.alert("Incorrect Password", "Your current password is incorrect.");
+      if (
+        error.code === "auth/wrong-password" ||
+        error.code === "auth/invalid-credential"
+      ) {
+        Alert.alert(
+          "Incorrect Password",
+          "Your current password is incorrect."
+        );
       } else if (error.code === "auth/weak-password") {
-        Alert.alert("Weak Password", "Please choose a stronger password.");
+        Alert.alert(
+          "Weak Password",
+          "Please choose a stronger password."
+        );
       } else {
         Alert.alert("Error", error.message || "Unable to change password.");
       }
@@ -222,7 +321,6 @@ const ManageAccountScreen = () => {
     }
   };
 
-  // DELETE ACCOUNT
   const performAccountDeletion = async () => {
     const user = auth.currentUser;
 
@@ -238,10 +336,8 @@ const ManageAccountScreen = () => {
 
       if (!verifiedUser) return;
 
-      // Delete the user's Firestore document first.
       await deleteDoc(doc(db, "users", verifiedUser.uid));
 
-      // Then delete the Firebase Authentication account.
       await deleteUser(verifiedUser);
 
       setDeletePassword("");
@@ -252,18 +348,21 @@ const ManageAccountScreen = () => {
         [
           {
             text: "OK",
-            onPress: () => {
-              // Firebase auth state listener should navigate to Login.
-            },
+            onPress: () => {},
           },
         ]
       );
     } catch (error: any) {
       console.log("Account deletion error:", error);
 
-      if (error.code === "auth/wrong-password" ||
-          error.code === "auth/invalid-credential") {
-        Alert.alert("Incorrect Password", "Your current password is incorrect.");
+      if (
+        error.code === "auth/wrong-password" ||
+        error.code === "auth/invalid-credential"
+      ) {
+        Alert.alert(
+          "Incorrect Password",
+          "Your current password is incorrect."
+        );
       } else if (error.code === "auth/requires-recent-login") {
         Alert.alert(
           "Please Sign In Again",
@@ -303,81 +402,6 @@ const ManageAccountScreen = () => {
     );
   };
 
-  const PasswordInput = ({
-    label,
-    value,
-    onChangeText,
-    visible,
-    onToggle,
-    placeholder,
-  }: {
-    label: string;
-    value: string;
-    onChangeText: (value: string) => void;
-    visible: boolean;
-    onToggle: () => void;
-    placeholder: string;
-  }) => (
-    <View style={styles.inputGroup}>
-      <Text style={styles.inputLabel}>{label}</Text>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          secureTextEntry={!visible}
-          placeholder={placeholder}
-          placeholderTextColor="#9296AA"
-          style={styles.input}
-          autoCapitalize="none"
-        />
-
-        <Pressable onPress={onToggle} style={styles.eyeButton}>
-          {visible ? (
-            <EyeOff size={19} color="#858BA1" />
-          ) : (
-            <Eye size={19} color="#858BA1" />
-          )}
-        </Pressable>
-      </View>
-    </View>
-  );
-
-  const ActionButton = ({
-    title,
-    action,
-    color = "blue",
-  }: {
-    title: string;
-    action: () => void;
-    color?: "blue" | "red";
-  }) => (
-    <Pressable
-      onPress={action}
-      disabled={loadingAction !== null}
-      style={({ pressed }) => [
-        styles.actionButton,
-        pressed && { opacity: 0.85 },
-        loadingAction !== null && { opacity: 0.7 },
-      ]}
-    >
-      <LinearGradient
-        colors={
-          color === "red"
-            ? ["#F0788D", "#D94B69"]
-            : ["#5965E8", "#414CC7"]
-        }
-        style={styles.actionGradient}
-      >
-        {loadingAction !== null ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.actionButtonText}>{title}</Text>
-        )}
-      </LinearGradient>
-    </Pressable>
-  );
-
   return (
     <SafeAreaView
       style={styles.safeArea}
@@ -385,7 +409,6 @@ const ManageAccountScreen = () => {
     >
       <StatusBar barStyle="dark-content" />
 
-      {/* Header */}
       <View style={styles.topBar}>
         <Pressable
           onPress={() => navigation.goBack()}
@@ -420,7 +443,6 @@ const ManageAccountScreen = () => {
             </Text>
           </View>
 
-          {/* CURRENT EMAIL */}
           <View style={styles.currentEmailCard}>
             <View style={styles.smallIcon}>
               <Mail size={20} color="#5965D8" />
@@ -434,7 +456,6 @@ const ManageAccountScreen = () => {
             </View>
           </View>
 
-          {/* CHANGE EMAIL */}
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionIcon}>
@@ -460,6 +481,7 @@ const ManageAccountScreen = () => {
                   placeholderTextColor="#9296AA"
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  autoCorrect={false}
                   style={styles.input}
                 />
               </View>
@@ -477,13 +499,18 @@ const ManageAccountScreen = () => {
             <ActionButton
               title="Update Email"
               action={handleChangeEmail}
+              loading={loadingAction === "email"}
             />
           </View>
 
-          {/* CHANGE PASSWORD */}
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
-              <View style={[styles.sectionIcon, { backgroundColor: "#FFF0F5" }]}>
+              <View
+                style={[
+                  styles.sectionIcon,
+                  { backgroundColor: "#FFF0F5" },
+                ]}
+              >
                 <Lock size={21} color="#E879A0" />
               </View>
 
@@ -529,10 +556,10 @@ const ManageAccountScreen = () => {
             <ActionButton
               title="Update Password"
               action={handleChangePassword}
+              loading={loadingAction === "password"}
             />
           </View>
 
-          {/* DELETE ACCOUNT */}
           <View style={styles.deleteCard}>
             <View style={styles.sectionHeader}>
               <View style={styles.deleteIcon}>
@@ -565,6 +592,7 @@ const ManageAccountScreen = () => {
               title="Delete My Account"
               action={confirmDeleteAccount}
               color="red"
+              loading={loadingAction === "delete"}
             />
           </View>
         </ScrollView>

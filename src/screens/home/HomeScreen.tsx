@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -44,11 +43,12 @@ import { auth, db } from "../../services/firebase/firebaseConfig";
 
 import { useNavigation } from "@react-navigation/native";
 
+import FoodScannerScreen from "../food-scanner/FoodScannerScreen";
+import AIMealIdeasScreen from "../meal-ideas/AIMealIdeasScreen";
+
 const eatenImage = require("../../assets/images/nutrition/eaten.webp");
 const goalImage = require("../../assets/images/nutrition/daily-goal.webp");
 const bodyAvatarImage = require("../../assets/images/body-avatar-3d.webp");
-
-import FoodScannerScreen from "../food-scanner/FoodScannerScreen";
 
 interface NutritionGoals {
   dailyCalories: number;
@@ -214,6 +214,7 @@ function WaterBottle({ progress }: { progress: number }) {
 
 export default function HomeScreen() {
   const [showFoodScanner, setShowFoodScanner] = useState(false);
+  const [showMealIdeas, setShowMealIdeas] = useState(false);
   const navigation = useNavigation<any>();
   const user = auth.currentUser;
   const userName = user?.displayName || "User";
@@ -407,6 +408,10 @@ export default function HomeScreen() {
           navigation.navigate("FoodDetails", { photoUri });
         }}
       />
+      <AIMealIdeasScreen
+        visible={showMealIdeas}
+        onClose={() => setShowMealIdeas(false)}
+      />
 
       <StatusBar barStyle="dark-content" />
 
@@ -577,6 +582,8 @@ export default function HomeScreen() {
               onPress={() => {
                 if (item.title === "Food Scanner") {
                   setShowFoodScanner(true);
+                } else if (item.title === "AI Meal Ideas") {
+                  setShowMealIdeas(true);
                 }
               }}
             >

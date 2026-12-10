@@ -8,21 +8,11 @@ import {
   ActivityIndicator,
 } from "react-native";
 
-import { useNavigation } from "@react-navigation/native";
-import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-
-import { auth, db } from "../../services/firebase/firebaseConfig";
-
 export default function SplashScreen() {
-  const navigation = useNavigation<any>();
-
   const logoOpacity = useRef(new Animated.Value(0)).current;
   const logoScale = useRef(new Animated.Value(0.9)).current;
 
   useEffect(() => {
-    let isMounted = true;
-
     Animated.parallel([
       Animated.timing(logoOpacity, {
         toValue: 1,
@@ -35,43 +25,7 @@ export default function SplashScreen() {
         useNativeDriver: true,
       }),
     ]).start();
-
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!isMounted) return;
-
-      try {
-        if (!user) {
-          navigation.replace("Welcome");
-          return;
-        }
-
-        const userRef = doc(db, "users", user.uid);
-        const userSnapshot = await getDoc(userRef);
-
-        if (!isMounted) return;
-
-        if (
-          userSnapshot.exists() &&
-          userSnapshot.data().onboardingCompleted === true
-        ) {
-          navigation.replace("Main");
-        } else {
-          navigation.replace("PersonalSetup");
-        }
-      } catch (error) {
-        console.log("Firebase profile loading error:", error);
-
-        if (isMounted) {
-          navigation.replace("Welcome");
-        }
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      unsubscribe();
-    };
-  }, [navigation, logoOpacity, logoScale]);
+  }, [logoOpacity, logoScale]);
 
   return (
     <View style={styles.container}>
@@ -94,7 +48,9 @@ export default function SplashScreen() {
         style={styles.loader}
       />
 
-      <Text style={styles.loadingText}>Preparing your journey...</Text>
+      <Text style={styles.loadingText}>
+        Preparing your journey...
+      </Text>
     </View>
   );
 }
