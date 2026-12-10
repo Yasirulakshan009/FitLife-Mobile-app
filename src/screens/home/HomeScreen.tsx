@@ -400,7 +400,11 @@ export default function HomeScreen() {
       <FoodScannerScreen
         visible={showFoodScanner}
         onClose={() => setShowFoodScanner(false)}
+        onPhotoSelected={(photoUri) => {
+          navigation.navigate("FoodDetails", { photoUri });
+        }}
       />
+
       <StatusBar barStyle="dark-content" />
 
       <ScrollView

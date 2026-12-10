@@ -143,8 +143,7 @@ function CustomTabBar({
       route.name === "Body" ||
       route.name === "Profile"
   );
-
-  // Open the phone's original camera
+  
   const handleNativeCamera = async () => {
     try {
       const permission =
@@ -162,6 +161,7 @@ function CustomTabBar({
         await ImagePicker.launchCameraAsync({
           mediaTypes: ["images"],
           allowsEditing: true,
+          aspect: [1, 1],
           quality: 0.85,
         });
 
@@ -171,9 +171,9 @@ function CustomTabBar({
       ) {
         const photoUri = result.assets[0].uri;
 
-        console.log("Captured image:", photoUri);
-
-        // Next step: Send this image to Food Details screen.
+        navigation.getParent()?.navigate("FoodDetails", {
+          photoUri,
+        });
       }
     } catch (error) {
       console.log("Camera error:", error);
@@ -184,6 +184,7 @@ function CustomTabBar({
       );
     }
   };
+
 
   const renderTab = (
     route: (typeof state.routes)[number]

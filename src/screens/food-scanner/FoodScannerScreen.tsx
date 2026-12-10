@@ -27,6 +27,7 @@ import { Spacing } from "../../theme/spacing";
 type Props = {
   visible: boolean;
   onClose: () => void;
+  onPhotoSelected: (photoUri: string) => void;
 };
 
 const PRIMARY = Colors.light.primary;
@@ -38,7 +39,11 @@ const tipImages = [
   require("../../assets/images/scanner-tips/food-separation.webp"),
 ];
 
-export default function FoodScannerScreen({ visible, onClose }: Props) {
+export default function FoodScannerScreen({
+  visible,
+  onClose,
+  onPhotoSelected,
+}: Props) {
   const handleCameraPress = async () => {
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -54,15 +59,15 @@ export default function FoodScannerScreen({ visible, onClose }: Props) {
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ["images"],
         allowsEditing: true,
+        aspect: [1, 1],
         quality: 0.85,
       });
 
       if (!result.canceled && result.assets.length > 0) {
         const photoUri = result.assets[0].uri;
 
-        console.log("Captured and cropped image:", photoUri);
-
-        // Next: Connect this image to Food Details screen.
+        onClose();
+        onPhotoSelected(photoUri);
       }
     } catch (error) {
       console.log("Camera error:", error);
@@ -70,27 +75,26 @@ export default function FoodScannerScreen({ visible, onClose }: Props) {
     }
   };
 
-  
-const handleGalleryPress = async () => {
-  try {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.85,
-    });
+  const handleGalleryPress = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
 
-    if (!result.canceled && result.assets.length > 0) {
-      const photoUri = result.assets[0].uri;
+      if (!result.canceled && result.assets.length > 0) {
+        const photoUri = result.assets[0].uri;
 
-      console.log("Selected and cropped image:", photoUri);
+        onClose();
+        onPhotoSelected(photoUri);
+      }
+    } catch (error) {
+      console.log("Gallery error:", error);
+      Alert.alert("Error", "Unable to open gallery.");
     }
-  } catch (error) {
-    console.log("Gallery error:", error);
-    Alert.alert("Error", "Unable to open gallery.");
-  }
-};
-
+  };
 
   const tips = [
     {
