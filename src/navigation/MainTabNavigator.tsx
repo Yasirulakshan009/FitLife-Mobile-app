@@ -1,11 +1,13 @@
+
 import React, { useState } from "react";
+
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
-  Modal,
   useWindowDimensions,
+  Alert,
 } from "react-native";
 
 import {
@@ -14,15 +16,23 @@ import {
 } from "@react-navigation/bottom-tabs";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import Svg, { Path } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { ScanLine } from "lucide-react-native";
-import { BookOpen, AppleLogo, Person, UserCircle } from "phosphor-react-native";
+
+import {
+  BookOpen,
+  AppleLogo,
+  Person,
+  UserCircle,
+} from "phosphor-react-native";
+
+import * as ImagePicker from "expo-image-picker";
 
 import HomeScreen from "../screens/home/HomeScreen";
 import NutritionScreen from "../screens/nutrition/NutritionScreen";
-import CustomCameraScreen from "../screens/food-scanner/CustomCameraScreen";
 
 import { Colors } from "../theme/colors";
 import { Spacing } from "../theme/spacing";
@@ -67,7 +77,9 @@ function PlaceholderScreen({ title }: { title: string }) {
   return (
     <View style={styles.placeholder}>
       <Text style={styles.placeholderTitle}>{title}</Text>
-      <Text style={styles.placeholderSubtitle}>Coming Soon</Text>
+      <Text style={styles.placeholderSubtitle}>
+        Coming Soon
+      </Text>
     </View>
   );
 }
@@ -108,28 +120,80 @@ function buildBarPath(W: number, H: number) {
   ].join(" ");
 }
 
-function CustomTabBar({ state, navigation }: BottomTabBarProps) {
+function CustomTabBar({
+  state,
+  navigation,
+}: BottomTabBarProps) {
   const { width } = useWindowDimensions();
+
   const insets = useSafeAreaInsets();
-  const [showCamera, setShowCamera] = useState(false);
 
   const totalHeight = BAR_HEIGHT + insets.bottom;
+
   const path = buildBarPath(width, totalHeight);
 
   const leftRoutes = state.routes.filter(
-    (route) => route.name === "Home" || route.name === "Nutrition"
+    (route) =>
+      route.name === "Home" ||
+      route.name === "Nutrition"
   );
 
   const rightRoutes = state.routes.filter(
-    (route) => route.name === "Body" || route.name === "Profile"
+    (route) =>
+      route.name === "Body" ||
+      route.name === "Profile"
   );
 
-  const renderTab = (route: (typeof state.routes)[number]) => {
+  // Open the phone's original camera
+  const handleNativeCamera = async () => {
+    try {
+      const permission =
+        await ImagePicker.requestCameraPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert(
+          "Camera Permission Required",
+          "Please allow camera access to take food photos."
+        );
+        return;
+      }
+
+      const result =
+        await ImagePicker.launchCameraAsync({
+          mediaTypes: ["images"],
+          allowsEditing: true,
+          quality: 0.85,
+        });
+
+      if (
+        !result.canceled &&
+        result.assets.length > 0
+      ) {
+        const photoUri = result.assets[0].uri;
+
+        console.log("Captured image:", photoUri);
+
+        // Next step: Send this image to Food Details screen.
+      }
+    } catch (error) {
+      console.log("Camera error:", error);
+
+      Alert.alert(
+        "Camera Error",
+        "Unable to open the camera. Please try again."
+      );
+    }
+  };
+
+  const renderTab = (
+    route: (typeof state.routes)[number]
+  ) => {
     const Icon = TAB_ICONS[route.name];
 
     if (!Icon) return null;
 
-    const isActive = state.routes[state.index]?.key === route.key;
+    const isActive =
+      state.routes[state.index]?.key === route.key;
 
     return (
       <Pressable
@@ -138,16 +202,32 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
         style={styles.tabItem}
       >
         <View style={styles.iconWrap}>
-          {isActive && <View style={styles.activeDot} />}
-          <Icon size={30} color={ICON_COLOR} weight="regular" />
+          {isActive && (
+            <View style={styles.activeDot} />
+          )}
+
+          <Icon
+            size={30}
+            color={ICON_COLOR}
+            weight="regular"
+          />
         </View>
       </Pressable>
     );
   };
 
   return (
-    <View style={[styles.tabBar, { height: totalHeight }]}>
-      <Svg width={width} height={totalHeight} style={StyleSheet.absoluteFill}>
+    <View
+      style={[
+        styles.tabBar,
+        { height: totalHeight },
+      ]}
+    >
+      <Svg
+        width={width}
+        height={totalHeight}
+        style={StyleSheet.absoluteFill}
+      >
         <Path
           d={path}
           fill="#FFFFFF"
@@ -156,20 +236,34 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
         />
       </Svg>
 
-      <View style={[styles.row, { height: BAR_HEIGHT }]}>
-        <View style={styles.tabGroup}>{leftRoutes.map(renderTab)}</View>
+      <View
+        style={[
+          styles.row,
+          { height: BAR_HEIGHT },
+        ]}
+      >
+        <View style={styles.tabGroup}>
+          {leftRoutes.map(renderTab)}
+        </View>
 
         <View style={styles.scanSlot} />
 
-        <View style={styles.tabGroup}>{rightRoutes.map(renderTab)}</View>
+        <View style={styles.tabGroup}>
+          {rightRoutes.map(renderTab)}
+        </View>
       </View>
 
+      {/* Original Phone Camera Button */}
       <Pressable
-        onPress={() => setShowCamera(true)}
+        onPress={handleNativeCamera}
         style={({ pressed }) => [
           styles.scanCircle,
-          { left: width / 2 - SCAN_SIZE / 2 },
-          pressed && { transform: [{ scale: 0.94 }] },
+          {
+            left: width / 2 - SCAN_SIZE / 2,
+          },
+          pressed && {
+            transform: [{ scale: 0.94 }],
+          },
         ]}
       >
         <LinearGradient
@@ -178,24 +272,13 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
           end={{ x: 1, y: 1 }}
           style={styles.scanGradient}
         >
-          <ScanLine size={30} color="#FFFFFF" strokeWidth={2.5} />
+          <ScanLine
+            size={30}
+            color="#FFFFFF"
+            strokeWidth={2.5}
+          />
         </LinearGradient>
       </Pressable>
-
-      <Modal
-        visible={showCamera}
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => setShowCamera(false)}
-      >
-        <CustomCameraScreen
-          onClose={() => setShowCamera(false)}
-          onPhotoCaptured={(uri) => {
-            console.log("Captured image:", uri);
-            setShowCamera(false);
-          }}
-        />
-      </Modal>
     </View>
   );
 }
@@ -205,22 +288,37 @@ export default function MainTabNavigator() {
 
   return (
     <Tab.Navigator
-      tabBar={(props) => (hideTabBar ? null : <CustomTabBar {...props} />)}
+      tabBar={(props) =>
+        hideTabBar ? null : (
+          <CustomTabBar {...props} />
+        )
+      }
       screenOptions={{
         headerShown: false,
       }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+      />
 
       <Tab.Screen name="Nutrition">
         {() => (
-          <NutritionScreen onMealDetailsVisibilityChange={setHideTabBar} />
+          <NutritionScreen
+            onMealDetailsVisibilityChange={setHideTabBar}
+          />
         )}
       </Tab.Screen>
 
-      <Tab.Screen name="Body" component={BodyScreen} />
+      <Tab.Screen
+        name="Body"
+        component={BodyScreen}
+      />
 
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+      />
     </Tab.Navigator>
   );
 }
@@ -250,7 +348,10 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     shadowColor: "#5B6FE0",
-    shadowOffset: { width: 0, height: 5 },
+    shadowOffset: {
+      width: 0,
+      height: 5,
+    },
     shadowOpacity: 0.2,
     shadowRadius: 16,
     elevation: 16,
@@ -306,7 +407,10 @@ const styles = StyleSheet.create({
     borderRadius: SCAN_SIZE / 2,
     overflow: "hidden",
     shadowColor: "#5B6FE0",
-    shadowOffset: { width: 0, height: 8 },
+    shadowOffset: {
+      width: 0,
+      height: 8,
+    },
     shadowOpacity: 0.4,
     shadowRadius: 14,
     elevation: 12,

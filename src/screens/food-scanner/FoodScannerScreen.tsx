@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   View,
@@ -9,6 +8,7 @@ import {
   StatusBar,
   Image,
   Modal,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
@@ -23,7 +23,6 @@ import {
 
 import { Colors } from "../../theme/colors";
 import { Spacing } from "../../theme/spacing";
-import CustomCameraScreen from "./CustomCameraScreen";
 
 type Props = {
   visible: boolean;
@@ -40,23 +39,58 @@ const tipImages = [
 ];
 
 export default function FoodScannerScreen({ visible, onClose }: Props) {
-  const [showCamera, setShowCamera] = useState(false);
+  const handleCameraPress = async () => {
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
 
-  const handleCameraPress = () => {
-    setShowCamera(true);
+      if (!permission.granted) {
+        Alert.alert(
+          "Camera Permission",
+          "Please allow camera access to take food photos."
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets.length > 0) {
+        const photoUri = result.assets[0].uri;
+
+        console.log("Captured and cropped image:", photoUri);
+
+        // Next: Connect this image to Food Details screen.
+      }
+    } catch (error) {
+      console.log("Camera error:", error);
+      Alert.alert("Error", "Unable to open camera.");
+    }
   };
 
-  const handleGalleryPress = async () => {
+  
+const handleGalleryPress = async () => {
+  try {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: false,
+      allowsEditing: true,
+      aspect: [1, 1],
       quality: 0.85,
     });
 
     if (!result.canceled && result.assets.length > 0) {
-      console.log("Selected image:", result.assets[0].uri);
+      const photoUri = result.assets[0].uri;
+
+      console.log("Selected and cropped image:", photoUri);
     }
-  };
+  } catch (error) {
+    console.log("Gallery error:", error);
+    Alert.alert("Error", "Unable to open gallery.");
+  }
+};
+
 
   const tips = [
     {
@@ -239,9 +273,7 @@ export default function FoodScannerScreen({ visible, onClose }: Props) {
                 {limitations.map((item, index) => (
                   <View key={item.title}>
                     <View style={styles.limitationItem}>
-                      <Text style={styles.limitationHeading}>
-                        {item.title}
-                      </Text>
+                      <Text style={styles.limitationHeading}>{item.title}</Text>
 
                       <Text style={styles.limitationDescription}>
                         {item.description}
@@ -256,21 +288,6 @@ export default function FoodScannerScreen({ visible, onClose }: Props) {
               </View>
             </View>
           </ScrollView>
-
-          <Modal
-            visible={showCamera}
-            animationType="slide"
-            statusBarTranslucent
-            onRequestClose={() => setShowCamera(false)}
-          >
-            <CustomCameraScreen
-              onClose={() => setShowCamera(false)}
-              onPhotoCaptured={(uri) => {
-                console.log("Captured image:", uri);
-                setShowCamera(false);
-              }}
-            />
-          </Modal>
         </SafeAreaView>
       </View>
     </Modal>
@@ -319,7 +336,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.glassBorder,
     marginBottom: 20,
     marginTop: 10,
-
   },
 
   backButtonText: {
