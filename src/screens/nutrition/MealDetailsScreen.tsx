@@ -29,6 +29,8 @@ import {
   deleteMealFood,
 } from "../../services/firebase/mealService";
 
+import type { FoodNutrition } from "../../services/firebase/foodService";
+
 type Props = {
   mealId: string;
   date: string;
@@ -79,13 +81,20 @@ const getFoodDetail = (food: MealFood) =>
 
 const getNutritionTotal = (
   foods: MealFood[],
-  key: keyof Omit<MealFood, "id" | "name" | "quantity" | "unit" | "source">
+  key: keyof Omit<
+    MealFood,
+    "id" | "name" | "quantity" | "unit" | "source"
+  >
 ): number | null => {
   if (foods.length === 0) return 0;
 
   const values = foods.map((food) => food[key]);
 
-  if (values.some((value) => value === null || value === undefined)) {
+  if (
+    values.some(
+      (value) => value === null || value === undefined
+    )
+  ) {
     return null;
   }
 
@@ -243,32 +252,29 @@ export default function MealDetailsScreen({
 
   const handleAddFood = async (food: {
     name: string;
-    detail: string;
-    kcal: number | null;
+    quantity: number;
+    unit: string;
+    nutrition: FoodNutrition;
   }) => {
-    const quantityMatch = food.detail.match(/\d+(\.\d+)?/);
-    const quantity = quantityMatch ? Number(quantityMatch[0]) : 1;
-
-    const unit = food.detail.includes("·")
-      ? food.detail.split("·").pop()?.trim() ?? "Gram (g)"
-      : "Gram (g)";
-
     const newFood: Omit<MealFood, "id"> = {
       name: food.name,
-      quantity,
-      unit,
-      calories: food.kcal,
-      fat: null,
-      saturatedFat: null,
-      monounsaturatedFat: null,
-      polyunsaturatedFat: null,
-      protein: null,
-      carbs: null,
-      fiber: null,
-      sugar: null,
-      cholesterol: null,
-      sodium: null,
-      potassium: null,
+      quantity: food.quantity,
+      unit: food.unit,
+      calories: food.nutrition.calories ?? null,
+      fat: food.nutrition.fat ?? null,
+      saturatedFat: food.nutrition.saturatedFat ?? null,
+      monounsaturatedFat:
+        food.nutrition.monounsaturatedFat ?? null,
+      polyunsaturatedFat:
+        food.nutrition.polyunsaturatedFat ?? null,
+      protein: food.nutrition.protein ?? null,
+      carbs: food.nutrition.carbs ?? null,
+      fiber: food.nutrition.fiber ?? null,
+      sugar: food.nutrition.sugar ?? null,
+      cholesterol: food.nutrition.cholesterol ?? null,
+      sodium: food.nutrition.sodium ?? null,
+      potassium: food.nutrition.potassium ?? null,
+      source: "ai",
     };
 
     try {
@@ -290,7 +296,9 @@ export default function MealDetailsScreen({
 
     try {
       setSaving(true);
+
       await deleteMealFood(date, mealId, selectedFoodId);
+
       setSelectedFoodId(null);
     } catch (error) {
       Alert.alert(
@@ -304,7 +312,8 @@ export default function MealDetailsScreen({
 
   const handleUpdateFood = async (
     quantity: string,
-    unit: string
+    unit: string,
+    nutrition: FoodNutrition
   ) => {
     if (!selectedFood) return;
 
@@ -315,43 +324,33 @@ export default function MealDetailsScreen({
       return;
     }
 
-    const sameUnit = selectedFood.unit === unit;
-    const oldQuantity = selectedFood.quantity;
-
-    const scaleValue = (value: number | null) => {
-      if (value === null || !sameUnit || oldQuantity <= 0) {
-        return sameUnit ? value : null;
-      }
-
-      return Number(
-        ((value * newQuantity) / oldQuantity).toFixed(2)
-      );
-    };
-
     const updates: Partial<Omit<MealFood, "id">> = {
       quantity: newQuantity,
       unit,
-      calories: scaleValue(selectedFood.calories),
-      fat: scaleValue(selectedFood.fat),
-      saturatedFat: scaleValue(selectedFood.saturatedFat),
-      monounsaturatedFat: scaleValue(
-        selectedFood.monounsaturatedFat
-      ),
-      polyunsaturatedFat: scaleValue(
-        selectedFood.polyunsaturatedFat
-      ),
-      protein: scaleValue(selectedFood.protein),
-      carbs: scaleValue(selectedFood.carbs),
-      fiber: scaleValue(selectedFood.fiber),
-      sugar: scaleValue(selectedFood.sugar),
-      cholesterol: scaleValue(selectedFood.cholesterol),
-      sodium: scaleValue(selectedFood.sodium),
-      potassium: scaleValue(selectedFood.potassium),
+      calories: nutrition.calories ?? null,
+      fat: nutrition.fat ?? null,
+      saturatedFat: nutrition.saturatedFat ?? null,
+      monounsaturatedFat: nutrition.monounsaturatedFat ?? null,
+      polyunsaturatedFat: nutrition.polyunsaturatedFat ?? null,
+      protein: nutrition.protein ?? null,
+      carbs: nutrition.carbs ?? null,
+      fiber: nutrition.fiber ?? null,
+      sugar: nutrition.sugar ?? null,
+      cholesterol: nutrition.cholesterol ?? null,
+      sodium: nutrition.sodium ?? null,
+      potassium: nutrition.potassium ?? null,
     };
 
     try {
       setSaving(true);
-      await updateMealFood(date, mealId, selectedFood.id, updates);
+
+      await updateMealFood(
+        date,
+        mealId,
+        selectedFood.id,
+        updates
+      );
+
       setSelectedFoodId(null);
     } catch (error) {
       Alert.alert(
@@ -363,7 +362,7 @@ export default function MealDetailsScreen({
     }
   };
 
-  const selectedFoodForSheet: FoodItem | null = selectedFood
+  const selectedFoodForSheet = selectedFood
     ? {
         id: selectedFood.id,
         name: selectedFood.name,
@@ -371,6 +370,18 @@ export default function MealDetailsScreen({
         kcal: selectedFood.calories,
         quantity: String(selectedFood.quantity),
         unit: selectedFood.unit,
+        calories: selectedFood.calories,
+        fat: selectedFood.fat,
+        saturatedFat: selectedFood.saturatedFat,
+        monounsaturatedFat: selectedFood.monounsaturatedFat,
+        polyunsaturatedFat: selectedFood.polyunsaturatedFat,
+        protein: selectedFood.protein,
+        carbs: selectedFood.carbs,
+        fiber: selectedFood.fiber,
+        sugar: selectedFood.sugar,
+        cholesterol: selectedFood.cholesterol,
+        sodium: selectedFood.sodium,
+        potassium: selectedFood.potassium,
       }
     : null;
 
@@ -547,7 +558,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     overflow: "hidden",
   },
-
   backButton: {
     position: "absolute",
     left: 18,
@@ -560,18 +570,15 @@ const styles = StyleSheet.create({
     zIndex: 100,
     elevation: 100,
   },
-
   hero: {
     backgroundColor: "#000000",
     overflow: "hidden",
   },
-
   heroImage: {
     width: "100%",
     height: "100%",
     alignSelf: "center",
   },
-
   content: {
     marginTop: -HERO_RADIUS,
     backgroundColor: "#FFFFFF",
@@ -580,49 +587,41 @@ const styles = StyleSheet.create({
     paddingTop: 34,
     paddingBottom: 40,
   },
-
   mealHeading: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 14,
   },
-
   mealTitle: {
     fontFamily: "Outfit_700Bold",
     fontSize: 35,
     color: TEXT_DARK,
   },
-
   dateText: {
     fontFamily: "Outfit_400Regular",
     fontSize: 13,
     color: "#8A8FA5",
     marginTop: 2,
   },
-
   totalCalories: {
     flexDirection: "row",
     alignItems: "baseline",
     gap: 4,
   },
-
   totalCaloriesValue: {
     fontFamily: "Outfit_700Bold",
     fontSize: 25,
     color: TEXT_DARK,
   },
-
   totalCaloriesUnit: {
     fontFamily: "Outfit_500Medium",
     fontSize: 13,
     color: "#8A8FA5",
   },
-
   foodList: {
     marginBottom: 10,
   },
-
   foodRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -631,41 +630,34 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: "#EEF0F6",
   },
-
   foodInfo: {
     flex: 1,
   },
-
   foodName: {
     fontFamily: "Outfit_500Medium",
     fontSize: 17,
     color: TEXT_DARK,
   },
-
   foodDetail: {
     fontFamily: "Outfit_500Medium",
     fontSize: 13,
     color: "#9DA2B5",
     marginTop: 2,
   },
-
   foodRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-
   foodKcal: {
     fontFamily: "Outfit_600SemiBold",
     fontSize: 16,
     color: BLUE,
   },
-
   foodArrow: {
     fontSize: 25,
     color: "#A6AABC",
   },
-
   addFoodShadow: {
     alignSelf: "center",
     marginVertical: 25,
@@ -676,7 +668,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.28,
     shadowRadius: 9,
   },
-
   addFoodButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -686,24 +677,20 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderRadius: 26,
   },
-
   addFoodText: {
     fontFamily: "Outfit_600SemiBold",
     fontSize: 15,
     color: "#FFFFFF",
   },
-
   nutritionSection: {
     marginTop: 4,
   },
-
   nutritionTitle: {
     fontFamily: "Outfit_700Bold",
     fontSize: 18,
     color: TEXT_DARK,
     marginBottom: 12,
   },
-
   nutritionRow: {
     minHeight: 36,
     paddingHorizontal: 12,
@@ -713,26 +700,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#F0F0F5",
   },
-
   mainNutritionRow: {
     backgroundColor: "#EFEFFF",
     borderBottomWidth: 0,
     marginTop: 3,
     borderRadius: 5,
   },
-
   nutritionLabel: {
     fontFamily: "Outfit_500Medium",
     fontSize: 14,
     color: "#85899C",
   },
-
   mainNutritionLabel: {
     fontFamily: "Outfit_600SemiBold",
     fontSize: 15,
     color: "#252B62",
   },
-
   nutritionValue: {
     fontFamily: "Outfit_500Medium",
     fontSize: 13,
@@ -740,43 +723,36 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: "right",
   },
-
   mainNutritionValue: {
     fontFamily: "Outfit_700Bold",
     fontSize: 14,
     color: "#252B62",
   },
-
   loadingContainer: {
     alignItems: "center",
     paddingVertical: 35,
     gap: 10,
   },
-
   loadingText: {
     fontFamily: "Outfit_400Regular",
     fontSize: 14,
     color: "#85899C",
   },
-
   emptyContainer: {
     alignItems: "center",
     paddingVertical: 30,
   },
-
   emptyTitle: {
     fontFamily: "Outfit_600SemiBold",
     fontSize: 17,
     color: TEXT_DARK,
   },
-
   emptyText: {
     fontFamily: "Outfit_400Regular",
     fontSize: 13,
     color: "#8A8FA5",
     marginTop: 5,
   },
-
   savingOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(32,35,58,0.45)",
@@ -785,7 +761,6 @@ const styles = StyleSheet.create({
     zIndex: 200,
     gap: 12,
   },
-
   savingText: {
     fontFamily: "Outfit_600SemiBold",
     fontSize: 15,

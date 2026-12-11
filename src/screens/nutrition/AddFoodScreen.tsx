@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -11,6 +11,8 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  Alert,
+  ActivityIndicator,
 } from "react-native";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,19 +28,25 @@ import {
   Clock3,
 } from "lucide-react-native";
 
+import {
+  searchSavedFoods,
+  saveFoodToDatabase,
+  calculateFoodNutrition,
+  SavedFood,
+  FoodNutrition,
+} from "../../services/firebase/foodService";
+
+import { estimateFoodNutrition } from "../../services/geminiService";
+
 type Props = {
   mealTitle: string;
   onBack: () => void;
   onAddFood: (food: {
     name: string;
-    detail: string;
-    kcal: number | null;
+    quantity: number;
+    unit: string;
+    nutrition: FoodNutrition;
   }) => void;
-};
-
-type FoodItem = {
-  name: string;
-  category: string;
 };
 
 const BLUE = "#5F7CEA";
@@ -46,36 +54,15 @@ const PRIMARY = "#4A55D6";
 const TEXT_DARK = "#20233A";
 const TEXT_MUTED = "#8A8FA5";
 
+
 const servingUnits = [
-  "Gram (g)",
   "Pieces",
-  "Tablespoon (tbsp)",
-  "Teaspoon (tsp)",
-  "Cup",
+  "Gram (g)",
   "Milliliter (ml)",
+  "Tablespoon (15 ml)",
+  "Teaspoon (5 ml)",
 ];
 
-const sampleFoods: FoodItem[] = [
-  { name: "White Rice", category: "Rice & Grains" },
-  { name: "Red Rice", category: "Rice & Grains" },
-  { name: "Fried Rice", category: "Rice & Grains" },
-  { name: "String Hoppers", category: "Sri Lankan Food" },
-  { name: "Hoppers", category: "Sri Lankan Food" },
-  { name: "Kiribath", category: "Sri Lankan Food" },
-  { name: "Chicken Curry", category: "Meat & Poultry" },
-  { name: "Fish Curry", category: "Seafood" },
-  { name: "Dhal Curry", category: "Sri Lankan Food" },
-  { name: "Potato Curry", category: "Vegetables" },
-  { name: "Green Beans Curry", category: "Vegetables" },
-  { name: "Pol Sambol", category: "Sri Lankan Food" },
-  { name: "Coconut Roti", category: "Sri Lankan Food" },
-  { name: "Egg", category: "Eggs" },
-  { name: "Boiled Egg", category: "Eggs" },
-  { name: "Banana", category: "Fruits" },
-  { name: "Papaya", category: "Fruits" },
-  { name: "Chicken Kottu", category: "Sri Lankan Food" },
-  { name: "Vegetable Kottu", category: "Sri Lankan Food" },
-];
 
 export default function AddFoodScreen({
   mealTitle,
@@ -88,78 +75,149 @@ export default function AddFoodScreen({
   const [quantity, setQuantity] = useState("");
   const [selectedUnit, setSelectedUnit] = useState("Gram (g)");
 
-  const [selectedFood, setSelectedFood] = useState<FoodItem | null>(null);
+  const [selectedFood, setSelectedFood] = useState<SavedFood | null>(null);
+  const [searchResults, setSearchResults] = useState<SavedFood[]>([]);
+  const [nutrition, setNutrition] = useState<FoodNutrition | null>(null);
 
   const [showUnitDropdown, setShowUnitDropdown] = useState(false);
   const [showInputError, setShowInputError] = useState(false);
-  const [calculated, setCalculated] = useState(false);
   const [showSearchResults, setShowSearchResults] = useState(false);
-  const [showAllFoods, setShowAllFoods] = useState(false);
 
-  const filteredFoods = useMemo(() => {
-    const search = foodName.trim().toLowerCase();
-
-    if (!search) {
-      return sampleFoods.slice(0, 6);
-    }
-
-    return sampleFoods.filter((food) =>
-      food.name.toLowerCase().includes(search)
-    );
-  }, [foodName]);
+  const [searching, setSearching] = useState(false);
+  const [calculating, setCalculating] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const resetCalculation = () => {
-    setCalculated(false);
+    setNutrition(null);
     setShowInputError(false);
   };
+
+  useEffect(() => {
+    let active = true;
+
+    const searchFoods = async () => {
+      const search = foodName.trim();
+
+      if (!search) {
+        setSearchResults([]);
+        return;
+      }
+
+      try {
+        setSearching(true);
+
+        const results = await searchSavedFoods(search);
+
+        if (active) {
+          setSearchResults(results);
+        }
+      } catch (error) {
+        if (active) {
+          console.log("Food search error:", error);
+        }
+      } finally {
+        if (active) {
+          setSearching(false);
+        }
+      }
+    };
+
+    const timer = setTimeout(searchFoods, 350);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [foodName]);
 
   const handleFoodSearch = (value: string) => {
     setFoodName(value);
     setSelectedFood(null);
     setShowSearchResults(true);
-    setShowAllFoods(false);
     resetCalculation();
   };
 
-  const handleSelectFood = (food: FoodItem) => {
+  const handleSelectFood = (food: SavedFood) => {
     setFoodName(food.name);
     setSelectedFood(food);
     setShowSearchResults(false);
-    setShowAllFoods(false);
+    setSelectedUnit(food.baseUnit);
+    setQuantity("1");
     resetCalculation();
   };
 
-  const handleCalculate = () => {
+  const handleCalculate = async () => {
+    const amount = Number(quantity);
+
     if (
       !foodName.trim() ||
       !quantity.trim() ||
-      !Number.isFinite(Number(quantity)) ||
-      Number(quantity) <= 0 ||
-      !selectedFood
+      !Number.isFinite(amount) ||
+      amount <= 0
     ) {
       setShowInputError(true);
       return;
     }
 
-    setShowInputError(false);
-    setCalculated(true);
+    try {
+      setShowInputError(false);
+      setCalculating(true);
+      setNutrition(null);
+
+      let result: FoodNutrition;
+
+      if (selectedFood && selectedFood.baseUnit === selectedUnit) {
+        result = calculateFoodNutrition(selectedFood, amount);
+      } else {
+        result = await estimateFoodNutrition(
+          foodName.trim(),
+          amount,
+          selectedUnit
+        );
+      }
+
+      setNutrition(result);
+    } catch (error) {
+      Alert.alert(
+        "Nutrition Error",
+        error instanceof Error
+          ? error.message
+          : "Could not calculate nutrition."
+      );
+    } finally {
+      setCalculating(false);
+    }
   };
 
-  const handleAddFood = () => {
-    if (
-      !foodName.trim() ||
-      !quantity.trim() ||
-      !calculated ||
-      !selectedFood
-    ) {
-      return;
-    }
+  const handleAddFood = async () => {
+    if (!nutrition || !foodName.trim()) return;
 
-    onAddFood({
-      name: selectedFood.name,
-      detail: `${quantity} ${selectedUnit}`,
-      kcal: null,
-    });
+    try {
+      setSaving(true);
+
+      if (!selectedFood || selectedFood.baseUnit !== selectedUnit) {
+        await saveFoodToDatabase(
+          foodName.trim(),
+          Number(quantity),
+          selectedUnit,
+          nutrition
+        );
+      }
+
+      onAddFood({
+        name: foodName.trim(),
+        quantity: Number(quantity),
+        unit: selectedUnit,
+        nutrition,
+      });
+    } catch (error) {
+      Alert.alert(
+        "Save Failed",
+        error instanceof Error ? error.message : "Could not save food."
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -222,10 +280,7 @@ export default function AddFoodScreen({
                 <TextInput
                   value={foodName}
                   onChangeText={handleFoodSearch}
-                  onFocus={() => {
-                    setShowSearchResults(true);
-                    setShowAllFoods(false);
-                  }}
+                  onFocus={() => setShowSearchResults(true)}
                   placeholder="Search food name..."
                   placeholderTextColor="#A6AABC"
                   style={styles.searchInput}
@@ -239,7 +294,6 @@ export default function AddFoodScreen({
                       setFoodName("");
                       setSelectedFood(null);
                       setShowSearchResults(true);
-                      setShowAllFoods(true);
                       resetCalculation();
                     }}
                   >
@@ -251,57 +305,53 @@ export default function AddFoodScreen({
               {showSearchResults && (
                 <View style={styles.searchResults}>
                   <View style={styles.resultHeader}>
-                    <Text style={styles.resultHeading}>
-                      {foodName.trim() ? "Search Results" : "Popular Foods"}
-                    </Text>
+                    <Text style={styles.resultHeading}>Your Saved Foods</Text>
 
                     <Text style={styles.resultCount}>
-                      {filteredFoods.length} foods
+                      {searching
+                        ? "Searching..."
+                        : `${searchResults.length} foods`}
                     </Text>
                   </View>
 
-                  {filteredFoods.length > 0 ? (
-                    filteredFoods.map((food) => {
-                      const isSelected = selectedFood?.name === food.name;
+                  {searchResults.length > 0 ? (
+                    searchResults.map((food) => (
+                      <Pressable
+                        key={food.id}
+                        style={styles.resultItem}
+                        onPress={() => handleSelectFood(food)}
+                      >
+                        <View style={styles.foodResultIcon}>
+                          <Utensils size={17} color={PRIMARY} />
+                        </View>
 
-                      return (
-                        <Pressable
-                          key={food.name}
-                          style={styles.resultItem}
-                          onPress={() => handleSelectFood(food)}
-                        >
-                          <View style={styles.foodResultIcon}>
-                            <Utensils size={17} color={PRIMARY} />
-                          </View>
+                        <View style={styles.resultInfo}>
+                          <Text style={styles.resultName}>{food.name}</Text>
 
-                          <View style={styles.resultInfo}>
-                            <Text style={styles.resultName}>
-                              {food.name}
-                            </Text>
+                          <Text style={styles.resultCategory}>
+                            Previously saved food
+                          </Text>
+                        </View>
 
-                            <Text style={styles.resultCategory}>
-                              {food.category}
-                            </Text>
-                          </View>
-
-                          {isSelected ? (
-                            <Check size={19} color={PRIMARY} />
-                          ) : (
-                            <Plus size={19} color={TEXT_MUTED} />
-                          )}
-                        </Pressable>
-                      );
-                    })
+                        <Plus size={19} color={TEXT_MUTED} />
+                      </Pressable>
+                    ))
                   ) : (
                     <View style={styles.noResults}>
-                      <Search size={23} color="#A6AABC" />
+                      {searching ? (
+                        <ActivityIndicator color={PRIMARY} />
+                      ) : (
+                        <Search size={23} color="#A6AABC" />
+                      )}
 
                       <Text style={styles.noResultsTitle}>
-                        No food found
+                        {searching
+                          ? "Searching foods..."
+                          : "No saved food found"}
                       </Text>
 
                       <Text style={styles.noResultsText}>
-                        Try searching with another food name.
+                        You can calculate nutrition for this food using AI.
                       </Text>
                     </View>
                   )}
@@ -310,9 +360,7 @@ export default function AddFoodScreen({
                     style={styles.closeResults}
                     onPress={() => setShowSearchResults(false)}
                   >
-                    <Text style={styles.closeResultsText}>
-                      Close Results
-                    </Text>
+                    <Text style={styles.closeResultsText}>Close Results</Text>
                   </Pressable>
                 </View>
               )}
@@ -324,9 +372,7 @@ export default function AddFoodScreen({
                   </View>
 
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.selectedFoodLabel}>
-                      SELECTED FOOD
-                    </Text>
+                    <Text style={styles.selectedFoodLabel}>SELECTED FOOD</Text>
 
                     <Text style={styles.selectedFoodName}>
                       {selectedFood.name}
@@ -404,19 +450,17 @@ export default function AddFoodScreen({
 
               {showInputError && (
                 <Text style={styles.errorText}>
-                  Select a food and enter a valid quantity first.
+                  Enter a food name and valid quantity first.
                 </Text>
               )}
 
               <View style={styles.nutritionCard}>
                 <View style={styles.previewHeader}>
                   <View>
-                    <Text style={styles.previewTitle}>
-                      Nutrition Preview
-                    </Text>
+                    <Text style={styles.previewTitle}>Nutrition Preview</Text>
 
                     <Text style={styles.previewSubtitle}>
-                      {calculated
+                      {nutrition
                         ? `${foodName} · ${quantity} ${selectedUnit}`
                         : "Nutrition values will appear here"}
                     </Text>
@@ -430,28 +474,32 @@ export default function AddFoodScreen({
                 <View style={styles.previewGrid}>
                   {[
                     {
-                      value: "--",
+                      value: nutrition?.calories,
                       label: "Calories",
                       unit: "kcal",
                     },
                     {
-                      value: "--",
+                      value: nutrition?.protein,
                       label: "Protein",
                       unit: "g",
                     },
                     {
-                      value: "--",
+                      value: nutrition?.carbs,
                       label: "Carbs",
                       unit: "g",
                     },
                     {
-                      value: "--",
+                      value: nutrition?.fat,
                       label: "Fat",
                       unit: "g",
                     },
                   ].map((item) => (
                     <View key={item.label} style={styles.previewItem}>
-                      <Text style={styles.previewValue}>{item.value}</Text>
+                      <Text style={styles.previewValue}>
+                        {item.value == null
+                          ? "--"
+                          : Number(item.value).toFixed(1)}
+                      </Text>
 
                       <Text style={styles.previewLabel}>{item.label}</Text>
 
@@ -461,17 +509,21 @@ export default function AddFoodScreen({
                 </View>
 
                 <Text style={styles.previewNote}>
-                  Nutrition information will be available after connecting the
-                  food database.
+                  {nutrition
+                    ? "Nutrition values are AI estimates. Please review before adding."
+                    : "Calculate nutrition to see the estimated values."}
                 </Text>
               </View>
 
               <Pressable
                 onPress={handleCalculate}
+                disabled={calculating || saving}
                 style={styles.calculateButton}
               >
                 <Text style={styles.calculateButtonText}>
-                  {calculated
+                  {calculating
+                    ? "Calculating..."
+                    : nutrition
                     ? "Recalculate Nutrition"
                     : "Calculate Nutrition"}
                 </Text>
@@ -479,10 +531,11 @@ export default function AddFoodScreen({
 
               <Pressable
                 onPress={handleAddFood}
-                disabled={!calculated}
+                disabled={!nutrition || saving || calculating}
                 style={[
                   styles.addButtonShadow,
-                  !calculated && styles.disabledButton,
+                  (!nutrition || saving || calculating) &&
+                    styles.disabledButton,
                 ]}
               >
                 <LinearGradient
@@ -491,9 +544,15 @@ export default function AddFoodScreen({
                   end={{ x: 1, y: 1 }}
                   style={styles.addButton}
                 >
-                  <Plus size={21} color="#FFFFFF" strokeWidth={2.5} />
+                  {saving ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Plus size={21} color="#FFFFFF" strokeWidth={2.5} />
+                  )}
 
-                  <Text style={styles.addButtonText}>Add Food</Text>
+                  <Text style={styles.addButtonText}>
+                    {saving ? "Saving..." : "Add Food"}
+                  </Text>
                 </LinearGradient>
               </Pressable>
             </ScrollView>
@@ -799,23 +858,28 @@ const styles = StyleSheet.create({
   },
 
   unitDropdown: {
-    borderWidth: 1,
-    borderColor: "#E7E9F2",
-    borderRadius: 11,
     backgroundColor: "#FFFFFF",
-    marginTop: -10,
-    marginBottom: 20,
-    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#E9EAF2",
+    borderRadius: 12,
+    marginTop: -8,
+    marginBottom: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    shadowColor: "#30375B",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 7,
+    elevation: 2,
   },
 
   unitOption: {
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F0F0F5",
+    minHeight: 43,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F2F7",
   },
 
   unitOptionText: {
@@ -825,14 +889,14 @@ const styles = StyleSheet.create({
   },
 
   selectedUnitText: {
+    color: PRIMARY,
     fontFamily: "Outfit_600SemiBold",
-    color: BLUE,
   },
 
   errorText: {
-    fontFamily: "Outfit_500Medium",
-    fontSize: 13,
-    color: "#E85E6B",
+    fontFamily: "Outfit_400Regular",
+    fontSize: 12,
+    color: "#E05252",
     marginTop: -8,
     marginBottom: 15,
   },
@@ -940,6 +1004,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.22,
     shadowRadius: 9,
+    marginBottom: 12,
   },
 
   disabledButton: {
@@ -947,7 +1012,7 @@ const styles = StyleSheet.create({
   },
 
   addButton: {
-    height: 50,
+    minHeight: 50,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

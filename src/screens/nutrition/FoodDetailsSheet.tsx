@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import {
   View,
@@ -10,12 +11,17 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowLeft, ChevronsUpDown } from "lucide-react-native";
 
-type FoodItem = {
+import { estimateFoodNutrition } from "../../services/geminiService";
+import type { FoodNutrition } from "../../services/firebase/foodService";
+
+type FoodItem = FoodNutrition & {
   name: string;
   detail: string;
   kcal: number | null;
@@ -27,7 +33,11 @@ type Props = {
   food: FoodItem;
   onClose: () => void;
   onDelete: () => void;
-  onUpdate: (quantity: string, unit: string) => void;
+  onUpdate: (
+    quantity: string,
+    unit: string,
+    nutrition: FoodNutrition
+  ) => void;
 };
 
 const BLUE = "#5F7CEA";
@@ -36,15 +46,16 @@ const RED = "#E45C69";
 const FOOD_DESCRIPTION = "Freshly prepared food, ready to enjoy.";
 
 const servingUnits = [
-  "Gram (g)",
   "Pieces",
-  "Tablespoon (tbsp)",
-  "Teaspoon (tsp)",
+  "Gram (g)",
   "Milliliter (ml)",
+  "Tablespoon (15 ml)",
+  "Teaspoon (5 ml)",
 ];
 
 const getServing = (food: FoodItem) => ({
-  quantity: food.quantity ?? food.detail.match(/\d+(\.\d+)?/)?.[0] ?? "1",
+  quantity:
+    food.quantity ?? food.detail.match(/\d+(\.\d+)?/)?.[0] ?? "1",
   unit: food.unit ?? "Gram (g)",
 });
 
@@ -56,14 +67,59 @@ export default function FoodDetailsSheet({
 }: Props) {
   const insets = useSafeAreaInsets();
   const initial = getServing(food);
+
   const [quantity, setQuantity] = useState(initial.quantity);
   const [unit, setUnit] = useState(initial.unit);
   const [showUnits, setShowUnits] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   const quantityValid =
     quantity.trim().length > 0 &&
     Number.isFinite(Number(quantity)) &&
     Number(quantity) > 0;
+
+  const handleUpdate = async () => {
+    if (!quantityValid || updating) return;
+
+    try {
+      setUpdating(true);
+
+      const nutrition = await estimateFoodNutrition(
+        food.name,
+        Number(quantity),
+        unit
+      );
+
+      onUpdate(quantity, unit, nutrition);
+    } catch (error) {
+      Alert.alert(
+        "Update Failed",
+        error instanceof Error
+          ? error.message
+          : "Could not calculate nutrition. Please try again."
+      );
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handleDelete = () => {
+    Alert.alert(
+      "Delete Food",
+      `Are you sure you want to delete ${food.name}?`,
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: onDelete,
+        },
+      ]
+    );
+  };
 
   return (
     <Modal
@@ -77,7 +133,10 @@ export default function FoodDetailsSheet({
         <Pressable style={styles.backdrop} onPress={onClose} />
 
         <View
-          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 10) }]}
+          style={[
+            styles.sheet,
+            { paddingBottom: Math.max(insets.bottom, 10) },
+          ]}
         >
           <View style={styles.handle} />
           <StatusBar barStyle="dark-content" />
@@ -94,6 +153,7 @@ export default function FoodDetailsSheet({
               >
                 <ArrowLeft size={25} color={TEXT_DARK} strokeWidth={2.5} />
               </Pressable>
+
               <View style={styles.headerText}>
                 <Text style={styles.headerTitle}>Food Details</Text>
                 <Text style={styles.headerSubtitle}>
@@ -110,14 +170,18 @@ export default function FoodDetailsSheet({
             >
               <View style={styles.foodTitle}>
                 <Text style={styles.foodName}>{food.name}</Text>
-                <Text style={styles.description}>{FOOD_DESCRIPTION}</Text>
+                <Text style={styles.description}>
+                  {FOOD_DESCRIPTION}
+                </Text>
               </View>
 
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Serving Size</Text>
+
                 <View style={styles.servingRow}>
                   <View style={styles.quantityContainer}>
                     <Text style={styles.inputLabel}>Quantity</Text>
+
                     <TextInput
                       value={quantity}
                       onChangeText={setQuantity}
@@ -132,13 +196,18 @@ export default function FoodDetailsSheet({
 
                   <View style={styles.unitContainer}>
                     <Text style={styles.inputLabel}>Unit</Text>
+
                     <Pressable
                       style={styles.unitButton}
                       onPress={() => setShowUnits((value) => !value)}
                     >
-                      <Text style={styles.unitButtonText} numberOfLines={1}>
+                      <Text
+                        style={styles.unitButtonText}
+                        numberOfLines={1}
+                      >
                         {unit}
                       </Text>
+
                       <ChevronsUpDown size={17} color={TEXT_DARK} />
                     </Pressable>
                   </View>
@@ -182,51 +251,73 @@ export default function FoodDetailsSheet({
                 <View style={styles.macroGrid}>
                   <View style={styles.macroItem}>
                     <Text style={styles.macroValue}>
-                      {food.kcal === null ? "--" : food.kcal}
+                      {food.calories === null
+                        ? "--"
+                        : Number(food.calories.toFixed(1))}
                     </Text>
                     <Text style={styles.macroLabel}>Calories</Text>
                     <Text style={styles.macroUnit}>kcal</Text>
                   </View>
+
                   <View style={styles.macroItem}>
-                    <Text style={styles.macroValue}>--</Text>
+                    <Text style={styles.macroValue}>
+                      {food.protein === null
+                        ? "--"
+                        : Number(food.protein.toFixed(1))}
+                    </Text>
                     <Text style={styles.macroLabel}>Protein</Text>
                     <Text style={styles.macroUnit}>g</Text>
                   </View>
+
                   <View style={styles.macroItem}>
-                    <Text style={styles.macroValue}>--</Text>
+                    <Text style={styles.macroValue}>
+                      {food.carbs === null
+                        ? "--"
+                        : Number(food.carbs.toFixed(1))}
+                    </Text>
                     <Text style={styles.macroLabel}>Carbs</Text>
                     <Text style={styles.macroUnit}>g</Text>
                   </View>
+
                   <View style={styles.macroItem}>
-                    <Text style={styles.macroValue}>--</Text>
+                    <Text style={styles.macroValue}>
+                      {food.fat === null
+                        ? "--"
+                        : Number(food.fat.toFixed(1))}
+                    </Text>
                     <Text style={styles.macroLabel}>Fat</Text>
                     <Text style={styles.macroUnit}>g</Text>
                   </View>
                 </View>
 
                 <Text style={styles.nutritionNote}>
-                  Nutrition values will be calculated when the AI nutrition
-                  service is connected.
+                  Nutrition values are based on the selected serving size.
                 </Text>
               </View>
 
               <View style={styles.infoBox}>
                 <Text style={styles.infoText}>
-                  Change the quantity or unit to update the serving size of this
-                  food in your meal.
+                  Change the quantity or unit to update the serving size
+                  and nutrition information of this food in your meal.
                 </Text>
               </View>
 
               <View style={styles.actions}>
-                <Pressable onPress={onDelete} style={styles.deleteButton}>
+                <Pressable
+                  onPress={handleDelete}
+                  style={styles.deleteButton}
+                  disabled={updating}
+                >
                   <Text style={styles.deleteText}>Delete Food</Text>
                 </Pressable>
+
                 <Pressable
-                  onPress={() => onUpdate(quantity, unit)}
-                  disabled={!quantityValid}
+                  onPress={handleUpdate}
+                  disabled={!quantityValid || updating}
                   style={[
                     styles.updateShadow,
-                    !quantityValid && styles.disabledButton,
+                    (!quantityValid || updating) &&
+                      styles.disabledButton,
                   ]}
                 >
                   <LinearGradient
@@ -235,7 +326,11 @@ export default function FoodDetailsSheet({
                     end={{ x: 1, y: 1 }}
                     style={styles.updateButton}
                   >
-                    <Text style={styles.updateText}>Update Food</Text>
+                    {updating ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.updateText}>Update Food</Text>
+                    )}
                   </LinearGradient>
                 </Pressable>
               </View>
