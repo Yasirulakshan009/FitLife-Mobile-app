@@ -27,9 +27,6 @@ const images = [
   require("../assets/images/nutrition/daily-goal.webp"),
   require("../assets/images/nutrition/eaten.webp"),
 
-  require("../assets/images/nutrition/protein.webp"),
-  require("../assets/images/nutrition/carbs.webp"),
-  require("../assets/images/nutrition/fat.webp"),
   require("../assets/images/nutrition/calories.webp"),
 
   require("../assets/images/welcome-bg.jpg"),

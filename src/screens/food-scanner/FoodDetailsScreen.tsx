@@ -1,5 +1,5 @@
+import React, { useCallback, useEffect, useState } from "react";
 
-import React, { useState } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   StatusBar,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -19,10 +20,18 @@ import {
   Camera,
   Check,
   ScanLine,
+  RefreshCw,
 } from "lucide-react-native";
 
 import { Colors } from "../../theme/colors";
 import GlassCard from "../../components/cards/GlassCard";
+
+import {
+  scanFoodImage,
+  ScannedFood,
+} from "../../services/ai/foodScannerService";
+
+import { addFoodToMeal } from "../../services/firebase/mealService";
 
 const PRIMARY = Colors.light.primary;
 const BACKGROUND = Colors.light.background;
@@ -36,27 +45,47 @@ const mealTypes = [
   { id: "dinner", title: "Dinner" },
 ];
 
-const detectedFoods = [
-  { name: "Rice", amount: "150 g" },
-  { name: "Fish Curry", amount: "100 g" },
-  { name: "Dhal Curry", amount: "80 g" },
-  { name: "Green Beans", amount: "60 g" },
-];
-
 const macros = [
   {
     label: "PROTEIN",
-    image: require("../../assets/images/nutrition/protein.webp"),
+    image: require("../../assets/images/nutrition/calories.webp"),
+    key: "protein" as const,
   },
   {
     label: "CARBS",
-    image: require("../../assets/images/nutrition/carbs.webp"),
+    image: require("../../assets/images/nutrition/calories.webp"),
+    key: "carbs" as const,
   },
   {
     label: "FAT",
-    image: require("../../assets/images/nutrition/fat.webp"),
+    image: require("../../assets/images/nutrition/calories.webp"),
+    key: "fat" as const,
   },
 ];
+
+const getTodayDate = () => {
+  const now = new Date();
+
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
+const getTotal = (foods: ScannedFood[], key: keyof ScannedFood): number => {
+  return foods.reduce((total, food) => {
+    const value = food[key];
+
+    return (
+      total + (typeof value === "number" && Number.isFinite(value) ? value : 0)
+    );
+  }, 0);
+};
+
+const formatValue = (value: number) => {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+};
 
 export default function FoodDetailsScreen() {
   const navigation = useNavigation<any>();
@@ -67,11 +96,114 @@ export default function FoodDetailsScreen() {
 
   const [selectedMeal, setSelectedMeal] = useState("lunch");
 
-  const handleSaveMeal = () => {
-    Alert.alert(
-      "Analysis Not Available",
-      "Food recognition and nutrition analysis will be connected in the next step."
-    );
+  const [scannedFoods, setScannedFoods] = useState<ScannedFood[]>([]);
+  const [isScanning, setIsScanning] = useState(true);
+  const [scanError, setScanError] = useState<string | null>(null);
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+
+  const analyzeFood = useCallback(async () => {
+    if (!photoUri) {
+      setScanError("Food photo was not found.");
+      setIsScanning(false);
+      return;
+    }
+
+    try {
+      setIsScanning(true);
+      setScanError(null);
+      setScannedFoods([]);
+
+      const foods = await scanFoodImage(photoUri);
+
+      if (foods.length === 0) {
+        setScanError("No food items were detected in this photo.");
+        return;
+      }
+
+      setScannedFoods(foods);
+    } catch (error) {
+      console.error("Food scanning error:", error);
+
+      setScanError(
+        error instanceof Error
+          ? error.message
+          : "Unable to analyze this food photo."
+      );
+    } finally {
+      setIsScanning(false);
+    }
+  }, [photoUri]);
+
+  useEffect(() => {
+    analyzeFood();
+  }, [analyzeFood, retryCount]);
+
+  const totalCalories = getTotal(scannedFoods, "calories");
+  const totalProtein = getTotal(scannedFoods, "protein");
+  const totalCarbs = getTotal(scannedFoods, "carbs");
+  const totalFat = getTotal(scannedFoods, "fat");
+
+  const totals = {
+    protein: totalProtein,
+    carbs: totalCarbs,
+    fat: totalFat,
+  };
+
+  const handleSaveMeal = async () => {
+    if (scannedFoods.length === 0) {
+      Alert.alert("No Foods Found", "Please scan a food photo first.");
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+
+      const today = getTodayDate();
+
+      for (const food of scannedFoods) {
+        await addFoodToMeal(today, selectedMeal, {
+          name: food.name,
+          quantity: food.quantity,
+          unit: food.unit,
+
+          calories: food.calories,
+          protein: food.protein,
+          carbs: food.carbs,
+          fat: food.fat,
+
+          saturatedFat: food.saturatedFat,
+          monounsaturatedFat: food.monounsaturatedFat,
+          polyunsaturatedFat: food.polyunsaturatedFat,
+
+          fiber: food.fiber,
+          sugar: food.sugar,
+          cholesterol: food.cholesterol,
+          sodium: food.sodium,
+          potassium: food.potassium,
+
+          source: "ai",
+        });
+      }
+
+      Alert.alert(
+        "Meal Saved!",
+        "Your food and nutrition details have been saved successfully.",
+        [
+          {
+            text: "OK",
+            onPress: () => navigation.goBack(),
+          },
+        ]
+      );
+    } catch (error) {
+      console.error("Save meal error:", error);
+
+      Alert.alert("Save Failed", "Unable to save your meal. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleChooseAnotherPhoto = () => {
@@ -82,13 +214,7 @@ export default function FoodDetailsScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
 
-      {/* Header */}
-      <View
-        style={[
-          styles.fixedHeader,
-          { paddingTop: insets.top + 8 },
-        ]}
-      >
+      <View style={[styles.fixedHeader, { paddingTop: insets.top + 8 }]}>
         <Pressable
           style={({ pressed }) => [
             styles.backButton,
@@ -114,7 +240,6 @@ export default function FoodDetailsScreen() {
           paddingBottom: insets.bottom + 25,
         }}
       >
-        {/* Full-width food photo */}
         <View style={styles.photoContainer}>
           {photoUri ? (
             <Image
@@ -135,80 +260,109 @@ export default function FoodDetailsScreen() {
           </View>
         </View>
 
-        {/* Nutrition card overlaps the bottom of the photo */}
         <View style={styles.nutritionCardWrapper}>
           <GlassCard style={styles.nutritionCard}>
             <View style={styles.cardContent}>
-              {/* Detected foods */}
               <View style={styles.foodHeader}>
                 <Text style={styles.sectionTitle}>Detected Foods</Text>
 
                 <View style={styles.countBadge}>
                   <Text style={styles.countText}>
-                    {detectedFoods.length} items
+                    {isScanning ? "..." : `${scannedFoods.length} items`}
                   </Text>
                 </View>
               </View>
 
-              {/* Food names as horizontal rows */}
-              <View style={styles.foodList}>
-                {detectedFoods.map((food, index) => (
-                  <View key={food.name}>
-                    <View style={styles.foodRow}>
-                      <View style={styles.foodDot} />
+              {isScanning ? (
+                <View style={styles.statusContainer}>
+                  <ActivityIndicator size="large" color={PRIMARY} />
+                  <Text style={styles.statusTitle}>Analyzing Your Food</Text>
+                  <Text style={styles.statusDescription}>
+                    AI is identifying food items and calculating nutrition.
+                  </Text>
+                </View>
+              ) : scanError ? (
+                <View style={styles.errorContainer}>
+                  <Text style={styles.errorTitle}>Analysis Unavailable</Text>
 
-                      <Text style={styles.foodName}>
-                        {food.name}
+                  <Text style={styles.errorDescription}>{scanError}</Text>
+
+                  <Pressable
+                    style={styles.retryButton}
+                    onPress={() => setRetryCount((value) => value + 1)}
+                  >
+                    <RefreshCw size={15} color="#FFFFFF" />
+                    <Text style={styles.retryText}>Try Again</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <>
+                  <View style={styles.foodList}>
+                    {scannedFoods.map((food, index) => (
+                      <View key={`${food.name}-${index}`}>
+                        <View style={styles.foodRow}>
+                          <View style={styles.foodDot} />
+
+                          <Text style={styles.foodName}>{food.name}</Text>
+
+                          <Text style={styles.foodAmount}>
+                            {formatValue(food.quantity)} {food.unit}
+                          </Text>
+                        </View>
+
+                        {index !== scannedFoods.length - 1 && (
+                          <View style={styles.foodDivider} />
+                        )}
+                      </View>
+                    ))}
+                  </View>
+
+                  <View style={styles.calorieBlock}>
+                    <View style={styles.calorieRow}>
+                      <Image
+                        source={require("../../assets/images/nutrition/calories.webp")}
+                        style={styles.calorieImage}
+                        resizeMode="contain"
+                      />
+
+                      <Text style={styles.calorieValue}>
+                        {formatValue(totalCalories)}
                       </Text>
 
-                      <Text style={styles.foodAmount}>
-                        {food.amount}
-                      </Text>
+                      <Text style={styles.calorieUnit}>kcal</Text>
                     </View>
 
-                    {index !== detectedFoods.length - 1 && (
-                      <View style={styles.foodDivider} />
-                    )}
+                    <Text style={styles.calorieLabel}>Total Calories</Text>
                   </View>
-                ))}
-              </View>
 
-              {/* Calories */}
-              <View style={styles.calorieBlock}>
-                <View style={styles.calorieRow}>
-                  <Image
-                    source={require("../../assets/images/nutrition/calories.webp")}
-                    style={styles.calorieImage}
-                    resizeMode="contain"
-                  />
+                  <View style={styles.macroRow}>
+                    {macros.map(({ label, image, key }) => (
+                      <View key={label} style={styles.macroItem}>
+                        <Image
+                          source={image}
+                          style={styles.macroImage}
+                          resizeMode="contain"
+                        />
 
-                  <Text style={styles.calorieValue}>--</Text>
-                  <Text style={styles.calorieUnit}>kcal</Text>
-                </View>
+                        <Text style={styles.macroValue}>
+                          {formatValue(totals[key])}g
+                        </Text>
 
-                <Text style={styles.calorieLabel}>Total Calories</Text>
-              </View>
-
-              {/* Macronutrients */}
-              <View style={styles.macroRow}>
-                {macros.map(({ label, image }) => (
-                  <View key={label} style={styles.macroItem}>
-                    <Image
-                      source={image}
-                      style={styles.macroImage}
-                      resizeMode="contain"
-                    />
-
-                    <Text style={styles.macroValue}>--</Text>
-                    <Text style={styles.macroLabel}>{label}</Text>
+                        <Text style={styles.macroLabel}>{label}</Text>
+                      </View>
+                    ))}
                   </View>
-                ))}
-              </View>
+
+                  <Text style={styles.estimatedNote}>
+                    * Nutrition values are AI estimates based on the photo.
+                    Actual values may vary.
+                  </Text>
+                </>
+              )}
             </View>
           </GlassCard>
         </View>
 
-        {/* Meal category */}
         <View style={styles.categorySection}>
           <View style={styles.categoryHeader}>
             <Text style={styles.sectionTitle}>Meal Category</Text>
@@ -240,11 +394,7 @@ export default function FoodDetailsScreen() {
 
                   {isSelected && (
                     <View style={styles.checkCircle}>
-                      <Check
-                        size={13}
-                        color="#FFFFFF"
-                        strokeWidth={3}
-                      />
+                      <Check size={13} color="#FFFFFF" strokeWidth={3} />
                     </View>
                   )}
                 </Pressable>
@@ -253,17 +403,26 @@ export default function FoodDetailsScreen() {
           </View>
         </View>
 
-        {/* Action buttons */}
         <View style={styles.buttonSection}>
           <Pressable
+            disabled={isScanning || isSaving || scannedFoods.length === 0}
             onPress={handleSaveMeal}
             style={({ pressed }) => [
               styles.saveButton,
+              (isScanning || isSaving || scannedFoods.length === 0) &&
+                styles.disabledButton,
               pressed && styles.pressed,
             ]}
           >
-            <Check size={19} color="#FFFFFF" strokeWidth={2.8} />
-            <Text style={styles.saveButtonText}>Save Meal</Text>
+            {isSaving ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Check size={19} color="#FFFFFF" strokeWidth={2.8} />
+            )}
+
+            <Text style={styles.saveButtonText}>
+              {isSaving ? "Saving Meal..." : "Save Meal"}
+            </Text>
           </Pressable>
 
           <Pressable
@@ -274,9 +433,8 @@ export default function FoodDetailsScreen() {
             ]}
           >
             <Camera size={18} color={PRIMARY} />
-            <Text style={styles.chooseButtonText}>
-              Choose Another Photo
-            </Text>
+
+            <Text style={styles.chooseButtonText}>Choose Another Photo</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -475,8 +633,8 @@ const styles = StyleSheet.create({
   },
 
   calorieImage: {
-    width: 37,
-    height: 37,
+    width: 38,
+    height: 38,
   },
 
   calorieValue: {
@@ -511,8 +669,8 @@ const styles = StyleSheet.create({
   },
 
   macroImage: {
-    width: 39,
-    height: 39,
+    width: 30,
+    height: 30,
     marginBottom: 3,
   },
 
@@ -530,7 +688,76 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // Meal category
+  estimatedNote: {
+    fontSize: 11,
+    lineHeight: 17,
+    fontFamily: "Outfit_400Regular",
+    color: TEXT_MUTED,
+    marginTop: 12,
+  },
+
+  statusContainer: {
+    minHeight: 170,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 15,
+    gap: 10,
+  },
+
+  statusTitle: {
+    fontSize: 16,
+    fontFamily: "Outfit_700Bold",
+    color: TEXT_DARK,
+  },
+
+  statusDescription: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontFamily: "Outfit_400Regular",
+    color: TEXT_MUTED,
+    textAlign: "center",
+  },
+
+  errorContainer: {
+    minHeight: 170,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    gap: 9,
+  },
+
+  errorTitle: {
+    fontSize: 16,
+    fontFamily: "Outfit_700Bold",
+    color: TEXT_DARK,
+  },
+
+  errorDescription: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontFamily: "Outfit_400Regular",
+    color: TEXT_MUTED,
+    textAlign: "center",
+  },
+
+  retryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    backgroundColor: PRIMARY,
+    paddingHorizontal: 17,
+    paddingVertical: 9,
+    borderRadius: 11,
+    marginTop: 4,
+  },
+
+  retryText: {
+    fontSize: 12,
+    fontFamily: "Outfit_700Bold",
+    color: "#FFFFFF",
+  },
+
   categorySection: {
     marginHorizontal: 19,
     marginTop: 21,
@@ -617,6 +844,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 5,
     elevation: 3,
+  },
+
+  disabledButton: {
+    opacity: 0.5,
   },
 
   saveButtonText: {

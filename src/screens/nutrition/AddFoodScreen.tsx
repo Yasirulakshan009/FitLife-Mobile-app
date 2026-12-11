@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import {
   View,
@@ -36,7 +35,7 @@ import {
   FoodNutrition,
 } from "../../services/firebase/foodService";
 
-import { estimateFoodNutrition } from "../../services/geminiService";
+import { estimateFoodNutrition } from "../../services/ai/geminiService";
 
 type Props = {
   mealTitle: string;
@@ -54,7 +53,6 @@ const PRIMARY = "#4A55D6";
 const TEXT_DARK = "#20233A";
 const TEXT_MUTED = "#8A8FA5";
 
-
 const servingUnits = [
   "Pieces",
   "Gram (g)",
@@ -63,12 +61,7 @@ const servingUnits = [
   "Teaspoon (5 ml)",
 ];
 
-
-export default function AddFoodScreen({
-  mealTitle,
-  onBack,
-  onAddFood,
-}: Props) {
+export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
   const insets = useSafeAreaInsets();
 
   const [foodName, setFoodName] = useState("");

@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   View,
@@ -18,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowLeft, ChevronsUpDown } from "lucide-react-native";
 
-import { estimateFoodNutrition } from "../../services/geminiService";
+import { estimateFoodNutrition } from "../../services/ai/geminiService";
 import type { FoodNutrition } from "../../services/firebase/foodService";
 
 type FoodItem = FoodNutrition & {
@@ -33,11 +32,7 @@ type Props = {
   food: FoodItem;
   onClose: () => void;
   onDelete: () => void;
-  onUpdate: (
-    quantity: string,
-    unit: string,
-    nutrition: FoodNutrition
-  ) => void;
+  onUpdate: (quantity: string, unit: string, nutrition: FoodNutrition) => void;
 };
 
 const BLUE = "#5F7CEA";
@@ -54,8 +49,7 @@ const servingUnits = [
 ];
 
 const getServing = (food: FoodItem) => ({
-  quantity:
-    food.quantity ?? food.detail.match(/\d+(\.\d+)?/)?.[0] ?? "1",
+  quantity: food.quantity ?? food.detail.match(/\d+(\.\d+)?/)?.[0] ?? "1",
   unit: food.unit ?? "Gram (g)",
 });
 
@@ -133,10 +127,7 @@ export default function FoodDetailsSheet({
         <Pressable style={styles.backdrop} onPress={onClose} />
 
         <View
-          style={[
-            styles.sheet,
-            { paddingBottom: Math.max(insets.bottom, 10) },
-          ]}
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 10) }]}
         >
           <View style={styles.handle} />
           <StatusBar barStyle="dark-content" />
@@ -170,9 +161,7 @@ export default function FoodDetailsSheet({
             >
               <View style={styles.foodTitle}>
                 <Text style={styles.foodName}>{food.name}</Text>
-                <Text style={styles.description}>
-                  {FOOD_DESCRIPTION}
-                </Text>
+                <Text style={styles.description}>{FOOD_DESCRIPTION}</Text>
               </View>
 
               <View style={styles.section}>
@@ -201,10 +190,7 @@ export default function FoodDetailsSheet({
                       style={styles.unitButton}
                       onPress={() => setShowUnits((value) => !value)}
                     >
-                      <Text
-                        style={styles.unitButtonText}
-                        numberOfLines={1}
-                      >
+                      <Text style={styles.unitButtonText} numberOfLines={1}>
                         {unit}
                       </Text>
 
@@ -281,9 +267,7 @@ export default function FoodDetailsSheet({
 
                   <View style={styles.macroItem}>
                     <Text style={styles.macroValue}>
-                      {food.fat === null
-                        ? "--"
-                        : Number(food.fat.toFixed(1))}
+                      {food.fat === null ? "--" : Number(food.fat.toFixed(1))}
                     </Text>
                     <Text style={styles.macroLabel}>Fat</Text>
                     <Text style={styles.macroUnit}>g</Text>
@@ -297,8 +281,8 @@ export default function FoodDetailsSheet({
 
               <View style={styles.infoBox}>
                 <Text style={styles.infoText}>
-                  Change the quantity or unit to update the serving size
-                  and nutrition information of this food in your meal.
+                  Change the quantity or unit to update the serving size and
+                  nutrition information of this food in your meal.
                 </Text>
               </View>
 
@@ -316,8 +300,7 @@ export default function FoodDetailsSheet({
                   disabled={!quantityValid || updating}
                   style={[
                     styles.updateShadow,
-                    (!quantityValid || updating) &&
-                      styles.disabledButton,
+                    (!quantityValid || updating) && styles.disabledButton,
                   ]}
                 >
                   <LinearGradient
