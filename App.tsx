@@ -21,6 +21,8 @@ import {
 } from "@expo-google-fonts/outfit";
 
 import { preloadImages } from "./src/utils/preloadImages";
+import { Provider } from "react-redux";
+import { store } from "./src/store/store";
 
 const FitLifeTheme = {
   ...DefaultTheme,
@@ -72,8 +74,10 @@ export default function App() {
   }
 
   return (
-    <NavigationContainer theme={FitLifeTheme}>
-      <RootNavigator />
-    </NavigationContainer>
+    <Provider store={store}>
+      <NavigationContainer theme={FitLifeTheme}>
+        <RootNavigator />
+      </NavigationContainer>
+    </Provider>
   );
 }
