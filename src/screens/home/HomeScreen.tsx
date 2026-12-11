@@ -15,7 +15,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import {
-  UserRound,
   ArrowUpRight,
   ScanLine,
   Sparkles,
@@ -105,7 +104,7 @@ const quickActions: QuickAction[] = [
   },
   {
     title: "Food Diary",
-    subtitle: "Manage your meals",
+    subtitle: "Manage your current meal.",
     color: "#FF7E8B",
     secondColor: "#FFAE8A",
     glow: "#FF8A8A",
@@ -163,12 +162,7 @@ function WaterBottle({ progress }: { progress: number }) {
     <View style={styles.bottleArea}>
       <View style={styles.bottle}>
         {progress > 0 && (
-          <View
-            style={[
-              styles.bottleWater,
-              { height: `${progress * 100}%` },
-            ]}
-          >
+          <View style={[styles.bottleWater, { height: `${progress * 100}%` }]}>
             <LinearGradient
               colors={[WATER_TOP_COLOR, "#5367D9", "#3F48C4"]}
               start={{ x: 0, y: 0 }}
@@ -233,9 +227,17 @@ export default function HomeScreen() {
 
   const user = auth.currentUser;
   const userName = user?.displayName || "User";
+  const userInitials = userName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
 
-  const [nutritionGoals, setNutritionGoals] =
-    useState<NutritionGoals | null>(null);
+  const [nutritionGoals, setNutritionGoals] = useState<NutritionGoals | null>(
+    null
+  );
 
   const [personalDetails, setPersonalDetails] =
     useState<PersonalDetails | null>(null);
@@ -244,14 +246,13 @@ export default function HomeScreen() {
   const [goalsError, setGoalsError] = useState(false);
 
   // Live nutrition totals from Food Diary
-  const [dailyTotals, setDailyTotals] =
-    useState<DailyNutritionTotals>({
-      calories: 0,
-      protein: 0,
-      carbs: 0,
-      fat: 0,
-      meals: {},
-    });
+  const [dailyTotals, setDailyTotals] = useState<DailyNutritionTotals>({
+    calories: 0,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+    meals: {},
+  });
 
   const consumedCalories = dailyTotals.calories;
   const consumedProtein = dailyTotals.protein;
@@ -311,9 +312,8 @@ export default function HomeScreen() {
             setPersonalDetails({
               age: Number(details.age) || 0,
               height: Number(details.height) || 0,
-              currentWeight: Number(
-                details.currentWeight ?? details.weight
-              ) || 0,
+              currentWeight:
+                Number(details.currentWeight ?? details.weight) || 0,
               targetWeight: Number(details.targetWeight) || 0,
               gender: details.gender,
             });
@@ -367,13 +367,9 @@ export default function HomeScreen() {
       (water) => {
         setConsumedWater(Number(water.amountMl) || 0);
 
-        const timestamp = water.updatedAt as
-          | { toDate?: () => Date }
-          | null;
+        const timestamp = water.updatedAt as { toDate?: () => Date } | null;
 
-        setLastDrink(
-          timestamp?.toDate ? timestamp.toDate() : null
-        );
+        setLastDrink(timestamp?.toDate ? timestamp.toDate() : null);
       },
       (error) => {
         console.log("Water intake subscription error:", error);
@@ -395,73 +391,45 @@ export default function HomeScreen() {
 
   const calorieProgress =
     calorieGoal > 0
-      ? Math.min(
-          Math.max(consumedCalories / calorieGoal, 0),
-          1
-        )
+      ? Math.min(Math.max(consumedCalories / calorieGoal, 0), 1)
       : 0;
 
-  const remainingCalories = Math.max(
-    calorieGoal - consumedCalories,
-    0
-  );
+  const remainingCalories = Math.max(calorieGoal - consumedCalories, 0);
 
   const waterGoal = nutritionGoals?.dailyWater || 0;
 
   const waterProgress =
-    waterGoal > 0
-      ? Math.min(consumedWater / waterGoal, 1)
-      : 0;
+    waterGoal > 0 ? Math.min(consumedWater / waterGoal, 1) : 0;
 
-  const waterRemaining = Math.max(
-    waterGoal - consumedWater,
-    0
-  );
+  const waterRemaining = Math.max(waterGoal - consumedWater, 0);
 
-  const goalReached =
-    waterGoal > 0 && waterRemaining === 0;
+  const goalReached = waterGoal > 0 && waterRemaining === 0;
 
   const bmi = useMemo(() => {
     if (!personalDetails) return null;
 
-    if (
-      personalDetails.currentWeight <= 0 ||
-      personalDetails.height <= 0
-    ) {
+    if (personalDetails.currentWeight <= 0 || personalDetails.height <= 0) {
       return null;
     }
 
-    return calculateBMI(
-      personalDetails.currentWeight,
-      personalDetails.height
-    );
+    return calculateBMI(personalDetails.currentWeight, personalDetails.height);
   }, [personalDetails]);
 
-  const bmiCategory =
-    bmi !== null ? getBMICategory(bmi) : null;
+  const bmiCategory = bmi !== null ? getBMICategory(bmi) : null;
 
   const bmiCategoryColor =
-    bmiCategory !== null
-      ? getBMICategoryColor(bmiCategory)
-      : "#8A8FA8";
+    bmiCategory !== null ? getBMICategoryColor(bmiCategory) : "#8A8FA8";
 
   const bodyFat = useMemo(() => {
     if (bmi === null || !personalDetails) {
       return null;
     }
 
-    if (
-      personalDetails.age < 18 ||
-      personalDetails.age > 100
-    ) {
+    if (personalDetails.age < 18 || personalDetails.age > 100) {
       return null;
     }
 
-    return calculateBodyFat(
-      bmi,
-      personalDetails.age,
-      personalDetails.gender
-    );
+    return calculateBodyFat(bmi, personalDetails.age, personalDetails.gender);
   }, [bmi, personalDetails]);
 
   const getGreeting = () => {
@@ -481,21 +449,13 @@ export default function HomeScreen() {
     color: string,
     trackColor: string
   ) => {
-    const progress =
-      goal && goal > 0
-        ? Math.min(consumed / goal, 1)
-        : 0;
+    const progress = goal && goal > 0 ? Math.min(consumed / goal, 1) : 0;
 
     return (
       <View style={styles.macroItem}>
         <Text style={styles.macroTitle}>{title}</Text>
 
-        <View
-          style={[
-            styles.macroTrack,
-            { backgroundColor: trackColor },
-          ]}
-        >
+        <View style={[styles.macroTrack, { backgroundColor: trackColor }]}>
           <View
             style={[
               styles.macroFill,
@@ -508,16 +468,12 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.macroValueRow}>
-          <Text style={styles.macroConsumed}>
-            {Math.round(consumed)}g
-          </Text>
+          <Text style={styles.macroConsumed}>{Math.round(consumed)}g</Text>
 
           {goal !== undefined && (
             <>
               <Text style={styles.macroSlash}>/</Text>
-              <Text style={styles.macroGoal}>
-                {goal}g
-              </Text>
+              <Text style={styles.macroGoal}>{goal}g</Text>
             </>
           )}
         </View>
@@ -528,10 +484,7 @@ export default function HomeScreen() {
   // Add 200ml water and update UI
   const addWater = async () => {
     if (!auth.currentUser) {
-      Alert.alert(
-        "Login Required",
-        "Please log in again."
-      );
+      Alert.alert("Login Required", "Please log in again.");
       return;
     }
 
@@ -550,8 +503,7 @@ export default function HomeScreen() {
 
       Alert.alert(
         "Water Update Failed",
-        error?.message ||
-          "Unable to save water intake."
+        error?.message || "Unable to save water intake."
       );
     } finally {
       setWaterUpdating(false);
@@ -560,11 +512,7 @@ export default function HomeScreen() {
 
   // Remove 200ml water
   const removeWater = async () => {
-    if (
-      !auth.currentUser ||
-      consumedWater <= 0 ||
-      waterUpdating
-    ) {
+    if (!auth.currentUser || consumedWater <= 0 || waterUpdating) {
       return;
     }
 
@@ -577,8 +525,7 @@ export default function HomeScreen() {
 
       Alert.alert(
         "Water Update Failed",
-        error?.message ||
-          "Unable to update water intake."
+        error?.message || "Unable to update water intake."
       );
     } finally {
       setWaterUpdating(false);
@@ -608,13 +555,9 @@ export default function HomeScreen() {
       >
         <View style={styles.header}>
           <View>
-            <Text style={styles.greeting}>
-              {getGreeting()}
-            </Text>
+            <Text style={styles.greeting}>{getGreeting()}</Text>
 
-            <Text style={styles.userName}>
-              {userName}
-            </Text>
+            <Text style={styles.userName}>{userName}</Text>
 
             <Text style={styles.headerSubtitle}>
               Let's take care of your body today.
@@ -622,18 +565,13 @@ export default function HomeScreen() {
           </View>
 
           <Pressable style={styles.profileButton}>
-            <UserRound
-              size={23}
-              color={Colors.light.primary}
-            />
+            <Text style={styles.profileInitials}>{userInitials || "U"}</Text>
           </Pressable>
         </View>
 
         <GlassCard style={styles.nutritionCard}>
           <View style={styles.nutritionHeader}>
-            <Text style={styles.nutritionTitle}>
-              Daily Nutrition
-            </Text>
+            <Text style={styles.nutritionTitle}>Daily Nutrition</Text>
           </View>
 
           <View style={styles.nutritionMain}>
@@ -642,9 +580,7 @@ export default function HomeScreen() {
                 <View style={styles.eatenIndicator} />
 
                 <View>
-                  <Text style={styles.calorieLabel}>
-                    Eaten
-                  </Text>
+                  <Text style={styles.calorieLabel}>Eaten</Text>
 
                   <View style={styles.calorieValueRow}>
                     <Image
@@ -661,9 +597,7 @@ export default function HomeScreen() {
                         : consumedCalories.toLocaleString()}
                     </Text>
 
-                    <Text style={styles.calorieUnit}>
-                      kcal
-                    </Text>
+                    <Text style={styles.calorieUnit}>kcal</Text>
                   </View>
                 </View>
               </View>
@@ -672,9 +606,7 @@ export default function HomeScreen() {
                 <View style={styles.goalIndicator} />
 
                 <View>
-                  <Text style={styles.calorieLabel}>
-                    Target Weight
-                  </Text>
+                  <Text style={styles.calorieLabel}>Target Weight</Text>
 
                   <View style={styles.calorieValueRow}>
                     <Image
@@ -693,19 +625,14 @@ export default function HomeScreen() {
                         : personalDetails.targetWeight}
                     </Text>
 
-                    <Text style={styles.calorieUnit}>
-                      kg
-                    </Text>
+                    <Text style={styles.calorieUnit}>kg</Text>
                   </View>
                 </View>
               </View>
             </View>
 
             <View style={styles.ringContainer}>
-              <Svg
-                width={RING_SIZE}
-                height={RING_SIZE}
-              >
+              <Svg width={RING_SIZE} height={RING_SIZE}>
                 <Circle
                   cx={RING_SIZE / 2}
                   cy={RING_SIZE / 2}
@@ -725,8 +652,7 @@ export default function HomeScreen() {
                   fill="none"
                   strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
                   strokeDashoffset={
-                    CIRCUMFERENCE -
-                    CIRCUMFERENCE * calorieProgress
+                    CIRCUMFERENCE - CIRCUMFERENCE * calorieProgress
                   }
                   rotation="-90"
                   origin={`${RING_SIZE / 2}, ${RING_SIZE / 2}`}
@@ -736,17 +662,11 @@ export default function HomeScreen() {
                   (() => {
                     const center = RING_SIZE / 2;
 
-                    const angle =
-                      -Math.PI / 2 +
-                      2 * Math.PI * calorieProgress;
+                    const angle = -Math.PI / 2 + 2 * Math.PI * calorieProgress;
 
-                    const markerX =
-                      center +
-                      RING_RADIUS * Math.cos(angle);
+                    const markerX = center + RING_RADIUS * Math.cos(angle);
 
-                    const markerY =
-                      center +
-                      RING_RADIUS * Math.sin(angle);
+                    const markerY = center + RING_RADIUS * Math.sin(angle);
 
                     return (
                       <>
@@ -770,16 +690,12 @@ export default function HomeScreen() {
 
               <View style={styles.ringCenter}>
                 <Text style={styles.ringNumber}>
-                  {loadingGoals ||
-                  goalsError ||
-                  !nutritionGoals
+                  {loadingGoals || goalsError || !nutritionGoals
                     ? "--"
                     : remainingCalories.toLocaleString()}
                 </Text>
 
-                <Text style={styles.ringLabel}>
-                  kcal left
-                </Text>
+                <Text style={styles.ringLabel}>kcal left</Text>
               </View>
             </View>
           </View>
@@ -815,20 +731,16 @@ export default function HomeScreen() {
 
         <View style={styles.sectionHeader}>
           <View>
-            <Text style={styles.sectionTitle}>
-              Quick Actions
-            </Text>
+            <Text style={styles.sectionTitle}>Quick Actions</Text>
 
-            <Text style={styles.sectionSubtitle}>
-              Explore FitLife
-            </Text>
+            <Text style={styles.sectionSubtitle}>Explore FitLife</Text>
           </View>
         </View>
 
         <View style={styles.actionGrid}>
-          {quickActions.map((item, index) => (
+          {quickActions.map((item) => (
             <Pressable
-              key={index}
+              key={item.title}
               style={({ pressed }) => [
                 styles.actionCard,
                 pressed && styles.pressed,
@@ -838,6 +750,11 @@ export default function HomeScreen() {
                   setShowFoodScanner(true);
                 } else if (item.title === "AI Meal Ideas") {
                   setShowMealIdeas(true);
+                } else if (item.title === "Food Diary") {
+                  navigation.navigate("Nutrition", {
+                    openCurrentMeal: true,
+                    requestId: Date.now(),
+                  });
                 }
               }}
             >
@@ -851,27 +768,17 @@ export default function HomeScreen() {
                 ]}
               >
                 <LinearGradient
-                  colors={[
-                    item.color,
-                    item.secondColor,
-                  ]}
+                  colors={[item.color, item.secondColor]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.actionGlass}
                 >
-                  <View
-                    pointerEvents="none"
-                    style={styles.highlightCircle}
-                  />
+                  <View pointerEvents="none" style={styles.highlightCircle} />
 
                   <View>
-                    <Text style={styles.actionTitle}>
-                      {item.title}
-                    </Text>
+                    <Text style={styles.actionTitle}>{item.title}</Text>
 
-                    <Text style={styles.actionSubtitle}>
-                      {item.subtitle}
-                    </Text>
+                    <Text style={styles.actionSubtitle}>{item.subtitle}</Text>
                   </View>
 
                   <View style={styles.actionArrowButton}>
@@ -894,19 +801,12 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Water
-          </Text>
+          <Text style={styles.sectionTitle}>Water</Text>
 
           <View style={styles.linkRow}>
-            <Droplets
-              size={17}
-              color="#536FE0"
-            />
+            <Droplets size={17} color="#536FE0" />
 
-            <Text style={styles.linkText}>
-              Today
-            </Text>
+            <Text style={styles.linkText}>Today</Text>
           </View>
         </View>
 
@@ -918,25 +818,18 @@ export default function HomeScreen() {
                   {consumedWater.toLocaleString()}
                 </Text>
 
-                <Text style={styles.waterAmountUnit}>
-                  ml
-                </Text>
+                <Text style={styles.waterAmountUnit}>ml</Text>
               </View>
 
               <Text style={styles.waterGoalText}>
                 of daily goal{" "}
-                {waterGoal > 0
-                  ? `${(waterGoal / 1000).toFixed(1)}L`
-                  : "--"}
+                {waterGoal > 0 ? `${(waterGoal / 1000).toFixed(1)}L` : "--"}
               </Text>
 
               <View style={styles.waterDivider} />
 
               <View style={styles.waterStatusRow}>
-                <Clock
-                  size={17}
-                  color="#8A8FA8"
-                />
+                <Clock size={17} color="#8A8FA8" />
 
                 <Text style={styles.waterStatusText}>
                   {lastDrink
@@ -946,14 +839,7 @@ export default function HomeScreen() {
               </View>
 
               <View style={styles.waterStatusRow}>
-                <Bell
-                  size={17}
-                  color={
-                    goalReached
-                      ? "#35A77A"
-                      : "#E5386D"
-                  }
-                />
+                <Bell size={17} color={goalReached ? "#35A77A" : "#E5386D"} />
 
                 <Text
                   style={[
@@ -982,18 +868,12 @@ export default function HomeScreen() {
                   pressed && styles.pressed,
                 ]}
               >
-                <Plus
-                  size={20}
-                  color="#4A55D6"
-                  strokeWidth={2.6}
-                />
+                <Plus size={20} color="#4A55D6" strokeWidth={2.6} />
               </Pressable>
 
               <Pressable
                 onPress={removeWater}
-                disabled={
-                  consumedWater === 0 || waterUpdating
-                }
+                disabled={consumedWater === 0 || waterUpdating}
                 style={({ pressed }) => [
                   styles.waterControlButton,
                   (consumedWater === 0 || waterUpdating) &&
@@ -1001,11 +881,7 @@ export default function HomeScreen() {
                   pressed && styles.pressed,
                 ]}
               >
-                <Minus
-                  size={20}
-                  color="#4A55D6"
-                  strokeWidth={2.6}
-                />
+                <Minus size={20} color="#4A55D6" strokeWidth={2.6} />
               </Pressable>
             </View>
 
@@ -1016,94 +892,54 @@ export default function HomeScreen() {
         <View style={styles.sectionGap} />
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Body measurement
-          </Text>
+          <Text style={styles.sectionTitle}>Body measurement</Text>
         </View>
 
         <View style={styles.measurementWrapper}>
           <GlassCard style={styles.measurementCard}>
             <View>
-              <Text style={styles.measurementLabel}>
-                Weight
-              </Text>
+              <Text style={styles.measurementLabel}>Weight</Text>
 
               <View style={styles.weightValueRow}>
                 <Text style={styles.weightValue}>
-                  {loadingGoals
-                    ? "--"
-                    : personalDetails?.currentWeight ?? "--"}
+                  {loadingGoals ? "--" : personalDetails?.currentWeight ?? "--"}
                 </Text>
 
-                <Text style={styles.weightUnit}>
-                  kg
-                </Text>
+                <Text style={styles.weightUnit}>kg</Text>
               </View>
             </View>
 
             <View style={styles.measurementDivider} />
 
             <View style={styles.measurementStats}>
-              <View
-                style={[
-                  styles.measurementStat,
-                  styles.statStart,
-                ]}
-              >
+              <View style={[styles.measurementStat, styles.statStart]}>
                 <Text style={styles.statValue}>
-                  {personalDetails?.height
-                    ? personalDetails.height
-                    : "--"}
+                  {personalDetails?.height ? personalDetails.height : "--"}
 
-                  <Text style={styles.statUnit}>
-                    {" "}cm
-                  </Text>
+                  <Text style={styles.statUnit}> cm</Text>
                 </Text>
 
-                <Text style={styles.statLabel}>
-                  Height
-                </Text>
+                <Text style={styles.statLabel}>Height</Text>
               </View>
 
-              <View
-                style={[
-                  styles.measurementStat,
-                  styles.statMiddle,
-                ]}
-              >
+              <View style={[styles.measurementStat, styles.statMiddle]}>
                 <Text style={styles.statValue}>
                   {bmi !== null ? bmi : "--"}
 
-                  <Text style={styles.statUnit}>
-                    {" "}BMI
-                  </Text>
+                  <Text style={styles.statUnit}> BMI</Text>
                 </Text>
 
-                <Text
-                  style={[
-                    styles.statLabel,
-                    { color: bmiCategoryColor },
-                  ]}
-                >
+                <Text style={[styles.statLabel, { color: bmiCategoryColor }]}>
                   {bmiCategory || "BMI"}
                 </Text>
               </View>
 
-              <View
-                style={[
-                  styles.measurementStat,
-                  styles.statEnd,
-                ]}
-              >
+              <View style={[styles.measurementStat, styles.statEnd]}>
                 <Text style={styles.statValue}>
-                  {bodyFat !== null
-                    ? `${bodyFat}%`
-                    : "--"}
+                  {bodyFat !== null ? `${bodyFat}%` : "--"}
                 </Text>
 
-                <Text style={styles.statLabel}>
-                  Body fat (est.)
-                </Text>
+                <Text style={styles.statLabel}>Body fat (est.)</Text>
               </View>
             </View>
           </GlassCard>
@@ -1154,6 +990,13 @@ const styles = StyleSheet.create({
     fontSize: 29,
     fontFamily: "Outfit_800ExtraBold",
     marginTop: Spacing.xs,
+  },
+
+  profileInitials: {
+    color: Colors.light.primary,
+    fontSize: 18,
+    fontFamily: "Outfit_700Bold",
+    textAlign: "center",
   },
 
   headerSubtitle: {

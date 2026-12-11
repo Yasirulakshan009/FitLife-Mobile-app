@@ -1,4 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
 import {
   View,
   Text,
@@ -14,6 +21,7 @@ import {
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 
 import {
@@ -162,6 +170,16 @@ const formatNumber = (value: number) => {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 };
 
+const getCurrentMealId = (): string => {
+  const hour = new Date().getHours();
+
+  if (hour >= 5 && hour < 11) return "breakfast";
+  if (hour >= 11 && hour < 15) return "lunch";
+  if (hour >= 15 && hour < 18) return "snacks";
+
+  return "dinner";
+};
+
 const emptyNutrition: DailyNutritionTotals = {
   calories: 0,
   protein: 0,
@@ -198,6 +216,11 @@ type NutritionScreenProps = {
 export default function NutritionScreen({
   onMealDetailsVisibilityChange,
 }: NutritionScreenProps) {
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+
+  const lastHandledRequest = useRef<number | null>(null);
+
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
@@ -212,11 +235,9 @@ export default function NutritionScreen({
 
   const [loadingGoals, setLoadingGoals] = useState(true);
 
-  // Actual daily nutrition values from Firestore
   const [dailyNutrition, setDailyNutrition] =
     useState<DailyNutritionTotals>(emptyNutrition);
 
-  // Actual water intake from Firestore
   const [consumedWater, setConsumedWater] = useState(0);
 
   const [tipIndex, setTipIndex] = useState(0);
@@ -230,7 +251,6 @@ export default function NutritionScreen({
   const selectedDateKey = getDateKey(selectedDate);
   const isToday = selectedDateKey === todayKey;
 
-  // Load nutrition goals from user profile
   useEffect(() => {
     const user = auth.currentUser;
 
@@ -268,7 +288,6 @@ export default function NutritionScreen({
     return unsubscribe;
   }, []);
 
-  // Subscribe to nutrition and water values for the selected date
   useEffect(() => {
     const user = auth.currentUser;
 
@@ -278,7 +297,6 @@ export default function NutritionScreen({
       return;
     }
 
-    // Reset values when changing the selected date
     setDailyNutrition(emptyNutrition);
     setConsumedWater(0);
 
@@ -308,7 +326,6 @@ export default function NutritionScreen({
     };
   }, [selectedDateKey]);
 
-  // Automatically scroll nutrition tips
   useEffect(() => {
     const timer = setTimeout(() => {
       const nextIndex = (tipIndex + 1) % nutritionTips.length;
@@ -400,11 +417,50 @@ export default function NutritionScreen({
     setTipIndex(safeIndex);
   };
 
-  const openMeal = (meal: Meal) => {
-    setSelectedMeal(meal);
-    setDetailsVisible(true);
-    onMealDetailsVisibilityChange(true);
-  };
+  const openMeal = useCallback(
+    (meal: Meal) => {
+      setSelectedMeal(meal);
+      setDetailsVisible(true);
+      onMealDetailsVisibilityChange(true);
+    },
+    [onMealDetailsVisibilityChange]
+  );
+
+  useEffect(() => {
+    const requestId = route.params?.requestId;
+
+    if (
+      route.params?.openCurrentMeal !== true ||
+      typeof requestId !== "number" ||
+      lastHandledRequest.current === requestId
+    ) {
+      return;
+    }
+
+    lastHandledRequest.current = requestId;
+
+    const today = new Date();
+
+    const currentMeal = meals.find((meal) => meal.id === getCurrentMealId());
+
+    setSelectedDate(today);
+    setCalendarMonth(today);
+    setCalendarVisible(false);
+
+    if (currentMeal) {
+      openMeal(currentMeal);
+    }
+
+    navigation.setParams({
+      openCurrentMeal: undefined,
+      requestId: undefined,
+    });
+  }, [
+    route.params?.openCurrentMeal,
+    route.params?.requestId,
+    navigation,
+    openMeal,
+  ]);
 
   const closeMeal = () => {
     setDetailsVisible(false);
@@ -412,22 +468,18 @@ export default function NutritionScreen({
     onMealDetailsVisibilityChange(false);
   };
 
-  // Values calculated from actual logged meals
   const consumedCalories = dailyNutrition.calories;
   const consumedProtein = dailyNutrition.protein;
   const consumedCarbs = dailyNutrition.carbs;
   const consumedFat = dailyNutrition.fat;
 
-  // Calculate calories remaining for unlogged meals
   const remainingCalories = Math.max(0, goals.dailyCalories - consumedCalories);
 
-  // Count meals that have not been logged yet
   const remainingMealsCount = meals.filter((meal) => {
     const mealData = dailyNutrition.meals[meal.id];
     return !mealData?.isLogged;
   }).length;
 
-  // Calculate recommended calories per remaining meal
   const recommendedCaloriesPerMeal =
     remainingMealsCount > 0
       ? Math.round(remainingCalories / remainingMealsCount)
@@ -618,7 +670,6 @@ export default function NutritionScreen({
             </View>
           )}
 
-          {/* NUTRITION HISTORY CARD */}
           <GlassCard style={styles.summaryCard}>
             <View style={styles.summaryHeader}>
               <View style={styles.summaryTitleContainer}>
@@ -634,7 +685,6 @@ export default function NutritionScreen({
               Select a date above to view your nutrition history
             </Text>
 
-            {/* Calories */}
             <View style={styles.calorieSummary}>
               <View style={styles.calorieIcon}>
                 <Flame size={19} color="#E85E9B" />
@@ -666,7 +716,6 @@ export default function NutritionScreen({
 
             <View style={styles.summaryDivider} />
 
-            {/* Protein */}
             {renderNutrientRow(
               "Protein",
               `${formatNumber(consumedProtein)} g`,
@@ -676,7 +725,6 @@ export default function NutritionScreen({
 
             <View style={styles.rowDivider} />
 
-            {/* Carbs */}
             {renderNutrientRow(
               "Carbs",
               `${formatNumber(consumedCarbs)} g`,
@@ -686,7 +734,6 @@ export default function NutritionScreen({
 
             <View style={styles.rowDivider} />
 
-            {/* Fat */}
             {renderNutrientRow(
               "Fat",
               `${formatNumber(consumedFat)} g`,
@@ -696,7 +743,6 @@ export default function NutritionScreen({
 
             <View style={styles.rowDivider} />
 
-            {/* Water */}
             {renderNutrientRow(
               "Water Intake",
               formatWater(consumedWater),
@@ -705,7 +751,6 @@ export default function NutritionScreen({
             )}
           </GlassCard>
 
-          {/* MEALS */}
           <View style={styles.mealSection}>
             <View style={styles.sectionHeader}>
               <View>
@@ -730,13 +775,10 @@ export default function NutritionScreen({
               contentContainerStyle={styles.mealScrollContent}
             >
               {meals.map((meal) => {
-                // Get actual meal information from Firestore
                 const mealData = dailyNutrition.meals[meal.id];
 
                 const isMealLogged = mealData?.isLogged ?? false;
-
                 const mealFoods = mealData?.foods ?? [];
-
                 const mealCalories = mealData?.calories ?? 0;
 
                 return (
@@ -818,7 +860,6 @@ export default function NutritionScreen({
             </ScrollView>
           </View>
 
-          {/* NUTRITION TIPS */}
           <View style={styles.tipsSection}>
             <View style={styles.tipsHeader}>
               <View>

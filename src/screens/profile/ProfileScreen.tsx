@@ -7,12 +7,19 @@ import {
   StyleSheet,
   StatusBar,
   Alert,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
 } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { doc, onSnapshot } from "firebase/firestore";
-import { signOut } from "firebase/auth";
+
+import { doc, onSnapshot, updateDoc } from "firebase/firestore";
+
+import { signOut, updateProfile } from "firebase/auth";
 
 import {
   ChevronsRight,
@@ -21,6 +28,9 @@ import {
   User,
   Activity,
   Settings,
+  Pencil,
+  X,
+  Check,
 } from "lucide-react-native";
 
 import { Colors } from "../../theme/colors";
@@ -47,7 +57,10 @@ const menuItems: MenuItem[] = [
 ];
 
 const formatValue = (value: unknown) => {
-  if (value === null || value === undefined || value === "") return "--";
+  if (value === null || value === undefined || value === "") {
+    return "--";
+  }
+
   return String(value);
 };
 
@@ -62,6 +75,17 @@ export default function ProfileScreen() {
     height: "--",
   });
 
+  // Display name
+  const [displayName, setDisplayName] = useState(
+    user?.displayName?.trim() || "Your Name"
+  );
+
+  // Edit name modal
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [newName, setNewName] = useState(user?.displayName || "");
+  const [savingName, setSavingName] = useState(false);
+
+  // Listen to Firestore profile changes
   useEffect(() => {
     if (!user) return;
 
@@ -78,6 +102,10 @@ export default function ProfileScreen() {
           age: formatValue(personalDetails.age),
           height: formatValue(personalDetails.height),
         });
+
+        if (data.displayName) {
+          setDisplayName(data.displayName);
+        }
       },
       (error) => console.log("Profile error:", error)
     );
@@ -85,8 +113,7 @@ export default function ProfileScreen() {
     return unsubscribe;
   }, [user]);
 
-  const displayName = user?.displayName?.trim() || "Your Name";
-
+  // Generate initials
   const initials = displayName
     .split(" ")
     .filter(Boolean)
@@ -94,39 +121,86 @@ export default function ProfileScreen() {
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
 
+  // Open name edit modal
+  const openEditName = () => {
+    setNewName(displayName);
+    setEditModalVisible(true);
+  };
+
+  // Save updated name
+  const handleSaveName = async () => {
+    const trimmedName = newName.trim();
+
+    if (!trimmedName) {
+      Alert.alert("Invalid Name", "Please enter your name.");
+      return;
+    }
+
+    if (!user) {
+      Alert.alert("Error", "User is not logged in.");
+      return;
+    }
+
+    try {
+      setSavingName(true);
+
+      // Update Firebase Authentication
+      await updateProfile(user, {
+        displayName: trimmedName,
+      });
+
+      // Update Firestore
+      await updateDoc(doc(db, "users", user.uid), {
+        displayName: trimmedName,
+      });
+
+      // Update local screen
+      setDisplayName(trimmedName);
+
+      setEditModalVisible(false);
+
+      Alert.alert("Success", "Your name has been updated.");
+    } catch (error) {
+      console.log("Name update error:", error);
+
+      Alert.alert(
+        "Update Failed",
+        "Unable to update your name. Please try again."
+      );
+    } finally {
+      setSavingName(false);
+    }
+  };
+
   const showComingSoon = (title: string) => {
     Alert.alert(title, "This section is coming soon.");
   };
 
-  
-const handleLogout = () => {
-    Alert.alert(
-      "Log Out",
-      "Are you sure you want to log out?",
-      [
-        {
-          text: "Cancel",
-          style: "cancel",
+  // Logout
+  const handleLogout = () => {
+    Alert.alert("Log Out", "Are you sure you want to log out?", [
+      {
+        text: "Cancel",
+        style: "cancel",
+      },
+      {
+        text: "Log Out",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await signOut(auth);
+          } catch (error) {
+            console.log("Logout error:", error);
+
+            Alert.alert(
+              "Logout Failed",
+              "Unable to log out. Please try again."
+            );
+          }
         },
-        {
-          text: "Log Out",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await signOut(auth);
-            } catch (error) {
-              console.log("Logout error:", error);
-              Alert.alert(
-                "Logout Failed",
-                "Unable to log out. Please try again."
-              );
-            }
-          },
-        },
-      ]
-    );
+      },
+    ]);
   };
-  
 
   const statItems = [
     { label: "Weight", value: stats.weight, unit: "kg" },
@@ -145,14 +219,26 @@ const handleLogout = () => {
           paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 75,
         }}
       >
+        {/* HEADER */}
         <View style={styles.header}>
           <View style={styles.headerButtonPlaceholder} />
 
           <Text style={styles.headerTitle}>Profile</Text>
 
-          <View style={styles.headerButtonPlaceholder} />
+          {/* TOP RIGHT EDIT BUTTON */}
+          <Pressable
+            style={({ pressed }) => [
+              styles.editHeaderButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={openEditName}
+            hitSlop={8}
+          >
+            <Pencil size={19} color={PRIMARY} strokeWidth={2.4} />
+          </Pressable>
         </View>
 
+        {/* PROFILE AVATAR AND NAME */}
         <View style={styles.profileBlock}>
           <View style={styles.avatarRing}>
             <LinearGradient
@@ -168,6 +254,7 @@ const handleLogout = () => {
           <Text style={styles.name}>{displayName}</Text>
         </View>
 
+        {/* STATS CARD */}
         <View style={styles.statsCard}>
           {statItems.map((item, index) => (
             <React.Fragment key={item.label}>
@@ -185,6 +272,7 @@ const handleLogout = () => {
 
                 <View style={styles.statValueRow}>
                   <Text style={styles.statValue}>{item.value}</Text>
+
                   <Text style={styles.statUnit}>{item.unit}</Text>
                 </View>
               </View>
@@ -192,6 +280,7 @@ const handleLogout = () => {
           ))}
         </View>
 
+        {/* MENU ITEMS */}
         <View style={styles.menu}>
           {menuItems.map(({ id, title, Icon }) => (
             <Pressable
@@ -224,6 +313,7 @@ const handleLogout = () => {
             </Pressable>
           ))}
 
+          {/* LOGOUT */}
           <Pressable
             onPress={handleLogout}
             style={({ pressed }) => [
@@ -242,6 +332,87 @@ const handleLogout = () => {
           </Pressable>
         </View>
       </ScrollView>
+
+      {/* EDIT NAME MODAL */}
+      <Modal
+        visible={editModalVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setEditModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setEditModalVisible(false)}
+          />
+
+          <View style={styles.modalCard}>
+            {/* MODAL HEADER */}
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Change Name</Text>
+
+                <Text style={styles.modalSubtitle}>
+                  Update your profile name
+                </Text>
+              </View>
+
+              <Pressable
+                style={styles.closeButton}
+                onPress={() => setEditModalVisible(false)}
+              >
+                <X size={20} color={TEXT_DARK} />
+              </Pressable>
+            </View>
+
+            {/* NAME INPUT */}
+            <Text style={styles.inputLabel}>Your Name</Text>
+
+            <TextInput
+              style={styles.nameInput}
+              value={newName}
+              onChangeText={setNewName}
+              placeholder="Enter your name"
+              placeholderTextColor="#A5A9BA"
+              autoCapitalize="words"
+              maxLength={40}
+              returnKeyType="done"
+              editable={!savingName}
+            />
+
+            {/* BUTTONS */}
+            <View style={styles.modalButtons}>
+              <Pressable
+                style={styles.cancelButton}
+                onPress={() => setEditModalVisible(false)}
+                disabled={savingName}
+              >
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </Pressable>
+
+              <Pressable
+                style={[styles.saveButton, savingName && styles.disabledButton]}
+                onPress={handleSaveName}
+                disabled={savingName}
+              >
+                {savingName ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Check size={17} color="#FFFFFF" />
+
+                    <Text style={styles.saveButtonText}>Save</Text>
+                  </>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -257,6 +428,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.985 }],
   },
 
+  // HEADER
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -275,6 +447,23 @@ const styles = StyleSheet.create({
     color: TEXT_DARK,
   },
 
+  // TOP RIGHT WHITE PENCIL BUTTON
+  editHeaderButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+
+    shadowColor: "#66709A",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 7,
+    elevation: 4,
+  },
+
+  // PROFILE
   profileBlock: {
     alignItems: "center",
     marginTop: 18,
@@ -286,6 +475,7 @@ const styles = StyleSheet.create({
     borderRadius: 58,
     padding: 4,
     backgroundColor: "#FFFFFF",
+
     shadowColor: "#4A55D6",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.22,
@@ -313,6 +503,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
 
+  // STATS
   statsCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -323,6 +514,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
+
     shadowColor: "#66709A",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.1,
@@ -363,6 +555,7 @@ const styles = StyleSheet.create({
     color: TEXT_MUTED,
   },
 
+  // MENU
   menu: {
     marginHorizontal: 20,
     marginTop: 22,
@@ -376,6 +569,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
+
     shadowColor: "#66709A",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
@@ -412,5 +606,117 @@ const styles = StyleSheet.create({
   logoutText: {
     color: "#D92D3E",
     fontFamily: "Outfit_700Bold",
+  },
+
+  // EDIT NAME MODAL
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(20, 24, 45, 0.42)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 25,
+  },
+
+  modalCard: {
+    width: "100%",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: 22,
+
+    shadowColor: "#20233A",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 10,
+  },
+
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 25,
+  },
+
+  modalTitle: {
+    fontSize: 22,
+    fontFamily: "Outfit_700Bold",
+    color: TEXT_DARK,
+  },
+
+  modalSubtitle: {
+    fontSize: 13,
+    fontFamily: "Outfit_400Regular",
+    color: TEXT_MUTED,
+    marginTop: 4,
+  },
+
+  closeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#F1F2F8",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  inputLabel: {
+    fontSize: 14,
+    fontFamily: "Outfit_600SemiBold",
+    color: TEXT_DARK,
+    marginBottom: 9,
+  },
+
+  nameInput: {
+    height: 52,
+    borderWidth: 1,
+    borderColor: "#DDE0F0",
+    borderRadius: 13,
+    paddingHorizontal: 15,
+    fontSize: 16,
+    fontFamily: "Outfit_500Medium",
+    color: TEXT_DARK,
+    backgroundColor: "#F9FAFF",
+  },
+
+  modalButtons: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 25,
+  },
+
+  cancelButton: {
+    flex: 1,
+    height: 49,
+    borderRadius: 13,
+    backgroundColor: "#F0F1F8",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  cancelButtonText: {
+    fontSize: 15,
+    fontFamily: "Outfit_600SemiBold",
+    color: TEXT_DARK,
+  },
+
+  saveButton: {
+    flex: 1,
+    height: 49,
+    borderRadius: 13,
+    backgroundColor: PRIMARY,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+  },
+
+  saveButtonText: {
+    fontSize: 15,
+    fontFamily: "Outfit_700Bold",
+    color: "#FFFFFF",
+  },
+
+  disabledButton: {
+    opacity: 0.7,
   },
 });
