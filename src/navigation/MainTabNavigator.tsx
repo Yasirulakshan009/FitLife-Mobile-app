@@ -34,6 +34,7 @@ import * as ImagePicker from "expo-image-picker";
 import HomeScreen from "../screens/home/HomeScreen";
 import NutritionScreen from "../screens/nutrition/NutritionScreen";
 import ProfileScreen from "../screens/profile/ProfileScreen";
+import BodyScreen from "../screens/body/BodyScreen";
 
 import { Colors } from "../theme/colors";
 import { Spacing } from "../theme/spacing";
@@ -65,22 +66,6 @@ const TAB_ICONS: Record<string, React.ComponentType<any>> = {
   Body: Person,
   Profile: UserCircle,
 };
-
-function BodyScreen() {
-  return <PlaceholderScreen title="3D Body Avatar" />;
-}
-
-
-function PlaceholderScreen({ title }: { title: string }) {
-  return (
-    <View style={styles.placeholder}>
-      <Text style={styles.placeholderTitle}>{title}</Text>
-      <Text style={styles.placeholderSubtitle}>
-        Coming Soon
-      </Text>
-    </View>
-  );
-}
 
 function buildBarPath(W: number, H: number) {
   const cx = W / 2;

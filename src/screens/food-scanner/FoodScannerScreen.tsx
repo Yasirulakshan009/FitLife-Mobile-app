@@ -1,4 +1,3 @@
-
 import React from "react";
 import {
   View,
@@ -281,9 +280,7 @@ export default function FoodScannerScreen({
                 {limitations.map((item, index) => (
                   <View key={item.title}>
                     <View style={styles.limitationItem}>
-                      <Text style={styles.limitationHeading}>
-                        {item.title}
-                      </Text>
+                      <Text style={styles.limitationHeading}>{item.title}</Text>
 
                       <Text style={styles.limitationDescription}>
                         {item.description}

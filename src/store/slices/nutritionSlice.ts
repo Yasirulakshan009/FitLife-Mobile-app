@@ -17,7 +17,7 @@ export interface FoodNutrition {
 }
 
 export interface DailyNutritionEntry extends FoodNutrition {
-  meals: Record<
+    meals: Record<
     string,
     {
       calories: number | null;
