@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -9,6 +10,8 @@ import {
   ImageSourcePropType,
   StatusBar,
   Modal,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,6 +20,14 @@ import { Plus, Zap, ArrowLeft } from "lucide-react-native";
 
 import AddFoodScreen from "./AddFoodScreen";
 import FoodDetailsSheet from "./FoodDetailsSheet";
+
+import {
+  MealFood,
+  subscribeToMeal,
+  addFoodToMeal,
+  updateMealFood,
+  deleteMealFood,
+} from "../../services/firebase/mealService";
 
 type Props = {
   mealId: string;
@@ -30,6 +41,7 @@ type MealInfo = {
 };
 
 type FoodItem = {
+  id: string;
   name: string;
   detail: string;
   kcal: number | null;
@@ -62,50 +74,32 @@ const meals: Record<string, MealInfo> = {
   },
 };
 
-const initialFoodItems: FoodItem[] = [
-  {
-    name: "Salmon",
-    detail: "Toasted · 100 g",
-    kcal: 208,
-    quantity: "100",
-    unit: "Gram (g)",
-  },
-  {
-    name: "Mixed veggies",
-    detail: "Stir-fried · 1 serving",
-    kcal: 167,
-    quantity: "1",
-    unit: "Pieces",
-  },
-  {
-    name: "Avocado",
-    detail: "Fresh · 136 grams",
-    kcal: 227,
-    quantity: "136",
-    unit: "Gram (g)",
-  },
-];
+const getFoodDetail = (food: MealFood) =>
+  `${food.quantity} ${food.unit}`;
 
-const nutritionRows = [
-  { title: "Energy", value: "0 kcal", main: true },
-  { title: "Fat", value: "0 g", main: true },
-  { title: "Saturated Fat", value: "0 g" },
-  { title: "Monounsaturated Fat", value: "0 g" },
-  { title: "Polyunsaturated Fat", value: "0 g" },
-  { title: "Protein", value: "0 g", main: true },
-  { title: "Carbs", value: "0 g", main: true },
-  { title: "Dietary Fiber", value: "0 g" },
-  { title: "Sugar", value: "0 g" },
-  { title: "Other", value: "", main: true },
-  { title: "Cholesterol", value: "0 mg" },
-  { title: "Sodium", value: "0 mg" },
-  { title: "Potassium", value: "0 mg" },
-];
+const getNutritionTotal = (
+  foods: MealFood[],
+  key: keyof Omit<MealFood, "id" | "name" | "quantity" | "unit" | "source">
+): number | null => {
+  if (foods.length === 0) return 0;
 
-const getServing = (food: FoodItem) => ({
-  quantity: food.quantity ?? food.detail.match(/\d+(\.\d+)?/)?.[0] ?? "1",
-  unit: food.unit ?? "Gram (g)",
-});
+  const values = foods.map((food) => food[key]);
+
+  if (values.some((value) => value === null || value === undefined)) {
+    return null;
+  }
+
+  return foods.reduce<number>(
+    (sum, food) => sum + (food[key] ?? 0),
+    0
+  );
+};
+
+const formatValue = (value: number | null, unit: string) => {
+  if (value === null) return "Not available";
+
+  return `${Number(value.toFixed(1))} ${unit}`;
+};
 
 function Hero({ image }: { image?: ImageSourcePropType }) {
   const insets = useSafeAreaInsets();
@@ -120,18 +114,123 @@ function Hero({ image }: { image?: ImageSourcePropType }) {
   );
 }
 
-export default function MealDetailsScreen({ mealId, date, onBack }: Props) {
+export default function MealDetailsScreen({
+  mealId,
+  date,
+  onBack,
+}: Props) {
   const meal = meals[mealId] ?? meals.breakfast;
   const insets = useSafeAreaInsets();
 
-  const [foodItems, setFoodItems] = useState<FoodItem[]>(initialFoodItems);
+  const [foodItems, setFoodItems] = useState<MealFood[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [showAddFoodScreen, setShowAddFoodScreen] = useState(false);
+  const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
 
-  const [selectedFoodIndex, setSelectedFoodIndex] = useState<number | null>(
-    null
-  );
+  useEffect(() => {
+    setLoading(true);
 
-  const totalKcal = foodItems.reduce((sum, item) => sum + (item.kcal ?? 0), 0);
+    const unsubscribe = subscribeToMeal(
+      date,
+      mealId,
+      (mealRecord) => {
+        setFoodItems(mealRecord?.foods ?? []);
+        setLoading(false);
+      },
+      (error) => {
+        setLoading(false);
+        Alert.alert("Meal Error", error.message);
+      }
+    );
+
+    return unsubscribe;
+  }, [date, mealId]);
+
+  const selectedFood =
+    selectedFoodId !== null
+      ? foodItems.find((food) => food.id === selectedFoodId) ?? null
+      : null;
+
+  const totalKcal = getNutritionTotal(foodItems, "calories");
+
+  const nutritionRows = [
+    {
+      title: "Energy",
+      value: formatValue(
+        getNutritionTotal(foodItems, "calories"),
+        "kcal"
+      ),
+      main: true,
+    },
+    {
+      title: "Fat",
+      value: formatValue(getNutritionTotal(foodItems, "fat"), "g"),
+      main: true,
+    },
+    {
+      title: "Saturated Fat",
+      value: formatValue(
+        getNutritionTotal(foodItems, "saturatedFat"),
+        "g"
+      ),
+    },
+    {
+      title: "Monounsaturated Fat",
+      value: formatValue(
+        getNutritionTotal(foodItems, "monounsaturatedFat"),
+        "g"
+      ),
+    },
+    {
+      title: "Polyunsaturated Fat",
+      value: formatValue(
+        getNutritionTotal(foodItems, "polyunsaturatedFat"),
+        "g"
+      ),
+    },
+    {
+      title: "Protein",
+      value: formatValue(getNutritionTotal(foodItems, "protein"), "g"),
+      main: true,
+    },
+    {
+      title: "Carbs",
+      value: formatValue(getNutritionTotal(foodItems, "carbs"), "g"),
+      main: true,
+    },
+    {
+      title: "Dietary Fiber",
+      value: formatValue(getNutritionTotal(foodItems, "fiber"), "g"),
+    },
+    {
+      title: "Sugar",
+      value: formatValue(getNutritionTotal(foodItems, "sugar"), "g"),
+    },
+    {
+      title: "Other",
+      value: "",
+      main: true,
+    },
+    {
+      title: "Cholesterol",
+      value: formatValue(
+        getNutritionTotal(foodItems, "cholesterol"),
+        "mg"
+      ),
+    },
+    {
+      title: "Sodium",
+      value: formatValue(getNutritionTotal(foodItems, "sodium"), "mg"),
+    },
+    {
+      title: "Potassium",
+      value: formatValue(
+        getNutritionTotal(foodItems, "potassium"),
+        "mg"
+      ),
+    },
+  ];
 
   const formattedDate = new Date(`${date}T12:00:00`).toLocaleDateString(
     "en-US",
@@ -142,55 +241,138 @@ export default function MealDetailsScreen({ mealId, date, onBack }: Props) {
     }
   );
 
-  const selectedFood =
-    selectedFoodIndex !== null ? foodItems[selectedFoodIndex] : null;
+  const handleAddFood = async (food: {
+    name: string;
+    detail: string;
+    kcal: number | null;
+  }) => {
+    const quantityMatch = food.detail.match(/\d+(\.\d+)?/);
+    const quantity = quantityMatch ? Number(quantityMatch[0]) : 1;
 
-  const handleDeleteFood = () => {
-    if (selectedFoodIndex === null) return;
+    const unit = food.detail.includes("·")
+      ? food.detail.split("·").pop()?.trim() ?? "Gram (g)"
+      : "Gram (g)";
 
-    setFoodItems((previous) =>
-      previous.filter((_, index) => index !== selectedFoodIndex)
-    );
+    const newFood: Omit<MealFood, "id"> = {
+      name: food.name,
+      quantity,
+      unit,
+      calories: food.kcal,
+      fat: null,
+      saturatedFat: null,
+      monounsaturatedFat: null,
+      polyunsaturatedFat: null,
+      protein: null,
+      carbs: null,
+      fiber: null,
+      sugar: null,
+      cholesterol: null,
+      sodium: null,
+      potassium: null,
+    };
 
-    setSelectedFoodIndex(null);
+    try {
+      setSaving(true);
+      await addFoodToMeal(date, mealId, newFood);
+      setShowAddFoodScreen(false);
+    } catch (error) {
+      Alert.alert(
+        "Add Food Failed",
+        error instanceof Error ? error.message : "Something went wrong."
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleUpdateFood = (quantity: string, unit: string) => {
-    if (selectedFoodIndex === null) return;
+  const handleDeleteFood = async () => {
+    if (!selectedFoodId) return;
 
-    setFoodItems((previous) =>
-      previous.map((item, index) => {
-        if (index !== selectedFoodIndex) return item;
-
-        const old = getServing(item);
-
-        if (old.quantity === quantity && old.unit === unit) {
-          return item;
-        }
-
-        const oldQuantity = Number(old.quantity);
-
-        const kcal =
-          item.kcal !== null && old.unit === unit && oldQuantity > 0
-            ? Math.round((item.kcal * Number(quantity)) / oldQuantity)
-            : null;
-
-        const prefix = item.detail.includes(" · ")
-          ? `${item.detail.split(" · ")[0]} · `
-          : "";
-
-        return {
-          ...item,
-          quantity,
-          unit,
-          detail: `${prefix}${quantity} ${unit}`,
-          kcal,
-        };
-      })
-    );
-
-    setSelectedFoodIndex(null);
+    try {
+      setSaving(true);
+      await deleteMealFood(date, mealId, selectedFoodId);
+      setSelectedFoodId(null);
+    } catch (error) {
+      Alert.alert(
+        "Delete Failed",
+        error instanceof Error ? error.message : "Something went wrong."
+      );
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const handleUpdateFood = async (
+    quantity: string,
+    unit: string
+  ) => {
+    if (!selectedFood) return;
+
+    const newQuantity = Number(quantity);
+
+    if (!Number.isFinite(newQuantity) || newQuantity <= 0) {
+      Alert.alert("Invalid Quantity", "Please enter a valid quantity.");
+      return;
+    }
+
+    const sameUnit = selectedFood.unit === unit;
+    const oldQuantity = selectedFood.quantity;
+
+    const scaleValue = (value: number | null) => {
+      if (value === null || !sameUnit || oldQuantity <= 0) {
+        return sameUnit ? value : null;
+      }
+
+      return Number(
+        ((value * newQuantity) / oldQuantity).toFixed(2)
+      );
+    };
+
+    const updates: Partial<Omit<MealFood, "id">> = {
+      quantity: newQuantity,
+      unit,
+      calories: scaleValue(selectedFood.calories),
+      fat: scaleValue(selectedFood.fat),
+      saturatedFat: scaleValue(selectedFood.saturatedFat),
+      monounsaturatedFat: scaleValue(
+        selectedFood.monounsaturatedFat
+      ),
+      polyunsaturatedFat: scaleValue(
+        selectedFood.polyunsaturatedFat
+      ),
+      protein: scaleValue(selectedFood.protein),
+      carbs: scaleValue(selectedFood.carbs),
+      fiber: scaleValue(selectedFood.fiber),
+      sugar: scaleValue(selectedFood.sugar),
+      cholesterol: scaleValue(selectedFood.cholesterol),
+      sodium: scaleValue(selectedFood.sodium),
+      potassium: scaleValue(selectedFood.potassium),
+    };
+
+    try {
+      setSaving(true);
+      await updateMealFood(date, mealId, selectedFood.id, updates);
+      setSelectedFoodId(null);
+    } catch (error) {
+      Alert.alert(
+        "Update Failed",
+        error instanceof Error ? error.message : "Something went wrong."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const selectedFoodForSheet: FoodItem | null = selectedFood
+    ? {
+        id: selectedFood.id,
+        name: selectedFood.name,
+        detail: getFoodDetail(selectedFood),
+        kcal: selectedFood.calories,
+        quantity: String(selectedFood.quantity),
+        unit: selectedFood.unit,
+      }
+    : null;
 
   return (
     <Modal
@@ -222,41 +404,66 @@ export default function MealDetailsScreen({ mealId, date, onBack }: Props) {
             <View style={styles.mealHeading}>
               <View>
                 <Text style={styles.mealTitle}>{meal.title}</Text>
-                <Text style={styles.dateText}>Today, {formattedDate}</Text>
+                <Text style={styles.dateText}>
+                  Today, {formattedDate}
+                </Text>
               </View>
 
               <View style={styles.totalCalories}>
                 <Zap size={14} color={TEXT_DARK} fill={TEXT_DARK} />
-                <Text style={styles.totalCaloriesValue}>{totalKcal}</Text>
+                <Text style={styles.totalCaloriesValue}>
+                  {totalKcal === null ? "—" : Math.round(totalKcal)}
+                </Text>
                 <Text style={styles.totalCaloriesUnit}>kcal</Text>
               </View>
             </View>
 
-            <View style={styles.foodList}>
-              {foodItems.map((item, index) => (
-                <Pressable
-                  key={`${item.name}-${index}`}
-                  style={styles.foodRow}
-                  onPress={() => setSelectedFoodIndex(index)}
-                >
-                  <View style={styles.foodInfo}>
-                    <Text style={styles.foodName}>{item.name}</Text>
-                    <Text style={styles.foodDetail}>{item.detail}</Text>
-                  </View>
+            {loading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={BLUE} />
+                <Text style={styles.loadingText}>
+                  Loading meal foods...
+                </Text>
+              </View>
+            ) : foodItems.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Text style={styles.emptyTitle}>No foods added yet</Text>
+                <Text style={styles.emptyText}>
+                  Add your first food to this meal.
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.foodList}>
+                {foodItems.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    style={styles.foodRow}
+                    onPress={() => setSelectedFoodId(item.id)}
+                  >
+                    <View style={styles.foodInfo}>
+                      <Text style={styles.foodName}>{item.name}</Text>
+                      <Text style={styles.foodDetail}>
+                        {getFoodDetail(item)}
+                      </Text>
+                    </View>
 
-                  <View style={styles.foodRight}>
-                    <Text style={styles.foodKcal}>
-                      {item.kcal === null ? "— kcal" : `${item.kcal} kcal`}
-                    </Text>
-                    <Text style={styles.foodArrow}>›</Text>
-                  </View>
-                </Pressable>
-              ))}
-            </View>
+                    <View style={styles.foodRight}>
+                      <Text style={styles.foodKcal}>
+                        {item.calories === null
+                          ? "— kcal"
+                          : `${Math.round(item.calories)} kcal`}
+                      </Text>
+                      <Text style={styles.foodArrow}>›</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            )}
 
             <Pressable
               onPress={() => setShowAddFoodScreen(true)}
               style={styles.addFoodShadow}
+              disabled={saving}
             >
               <LinearGradient
                 colors={["#4A55D6", "#7B97F2"]}
@@ -309,21 +516,25 @@ export default function MealDetailsScreen({ mealId, date, onBack }: Props) {
           <AddFoodScreen
             mealTitle={meal.title}
             onBack={() => setShowAddFoodScreen(false)}
-            onAddFood={(food) => {
-              setFoodItems((previous) => [...previous, { ...food }]);
-              setShowAddFoodScreen(false);
-            }}
+            onAddFood={handleAddFood}
           />
         )}
 
-        {selectedFood && (
+        {selectedFoodForSheet && (
           <FoodDetailsSheet
-            key={selectedFoodIndex}
-            food={selectedFood}
-            onClose={() => setSelectedFoodIndex(null)}
+            key={selectedFoodForSheet.id}
+            food={selectedFoodForSheet}
+            onClose={() => setSelectedFoodId(null)}
             onDelete={handleDeleteFood}
             onUpdate={handleUpdateFood}
           />
+        )}
+
+        {saving && (
+          <View style={styles.savingOverlay}>
+            <ActivityIndicator size="large" color="#FFFFFF" />
+            <Text style={styles.savingText}>Saving changes...</Text>
+          </View>
         )}
       </View>
     </Modal>
@@ -524,13 +735,60 @@ const styles = StyleSheet.create({
 
   nutritionValue: {
     fontFamily: "Outfit_500Medium",
-    fontSize: 15,
+    fontSize: 13,
     color: "#85899C",
+    flexShrink: 1,
+    textAlign: "right",
   },
 
   mainNutritionValue: {
     fontFamily: "Outfit_700Bold",
-    fontSize: 16,
+    fontSize: 14,
     color: "#252B62",
+  },
+
+  loadingContainer: {
+    alignItems: "center",
+    paddingVertical: 35,
+    gap: 10,
+  },
+
+  loadingText: {
+    fontFamily: "Outfit_400Regular",
+    fontSize: 14,
+    color: "#85899C",
+  },
+
+  emptyContainer: {
+    alignItems: "center",
+    paddingVertical: 30,
+  },
+
+  emptyTitle: {
+    fontFamily: "Outfit_600SemiBold",
+    fontSize: 17,
+    color: TEXT_DARK,
+  },
+
+  emptyText: {
+    fontFamily: "Outfit_400Regular",
+    fontSize: 13,
+    color: "#8A8FA5",
+    marginTop: 5,
+  },
+
+  savingOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(32,35,58,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 200,
+    gap: 12,
+  },
+
+  savingText: {
+    fontFamily: "Outfit_600SemiBold",
+    fontSize: 15,
+    color: "#FFFFFF",
   },
 });

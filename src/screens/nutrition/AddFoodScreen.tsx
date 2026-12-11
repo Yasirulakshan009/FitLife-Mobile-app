@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo } from "react";
 import {
   View,
@@ -76,7 +77,11 @@ const sampleFoods: FoodItem[] = [
   { name: "Vegetable Kottu", category: "Sri Lankan Food" },
 ];
 
-export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
+export default function AddFoodScreen({
+  mealTitle,
+  onBack,
+  onAddFood,
+}: Props) {
   const insets = useSafeAreaInsets();
 
   const [foodName, setFoodName] = useState("");
@@ -86,13 +91,9 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
   const [selectedFood, setSelectedFood] = useState<FoodItem | null>(null);
 
   const [showUnitDropdown, setShowUnitDropdown] = useState(false);
-
   const [showInputError, setShowInputError] = useState(false);
-
   const [calculated, setCalculated] = useState(false);
-
   const [showSearchResults, setShowSearchResults] = useState(false);
-
   const [showAllFoods, setShowAllFoods] = useState(false);
 
   const filteredFoods = useMemo(() => {
@@ -145,7 +146,12 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
   };
 
   const handleAddFood = () => {
-    if (!foodName.trim() || !quantity.trim() || !calculated || !selectedFood) {
+    if (
+      !foodName.trim() ||
+      !quantity.trim() ||
+      !calculated ||
+      !selectedFood
+    ) {
       return;
     }
 
@@ -176,8 +182,6 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
             style={styles.keyboardContainer}
             behavior={Platform.OS === "ios" ? "padding" : "height"}
           >
-            {/* Header */}
-
             <View style={[styles.header, { paddingTop: 5 }]}>
               <Pressable
                 onPress={onBack}
@@ -208,11 +212,7 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
             >
-              {/* Food Information */}
-
               <Text style={styles.sectionTitle}>Food Information</Text>
-
-              {/* Search Input */}
 
               <Text style={styles.inputLabel}>Search food</Text>
 
@@ -248,8 +248,6 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
                 )}
               </View>
 
-              {/* Search Results */}
-
               {showSearchResults && (
                 <View style={styles.searchResults}>
                   <View style={styles.resultHeader}>
@@ -277,7 +275,9 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
                           </View>
 
                           <View style={styles.resultInfo}>
-                            <Text style={styles.resultName}>{food.name}</Text>
+                            <Text style={styles.resultName}>
+                              {food.name}
+                            </Text>
 
                             <Text style={styles.resultCategory}>
                               {food.category}
@@ -296,7 +296,9 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
                     <View style={styles.noResults}>
                       <Search size={23} color="#A6AABC" />
 
-                      <Text style={styles.noResultsTitle}>No food found</Text>
+                      <Text style={styles.noResultsTitle}>
+                        No food found
+                      </Text>
 
                       <Text style={styles.noResultsText}>
                         Try searching with another food name.
@@ -308,12 +310,12 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
                     style={styles.closeResults}
                     onPress={() => setShowSearchResults(false)}
                   >
-                    <Text style={styles.closeResultsText}>Close Results</Text>
+                    <Text style={styles.closeResultsText}>
+                      Close Results
+                    </Text>
                   </Pressable>
                 </View>
               )}
-
-              {/* Selected Food */}
 
               {selectedFood && (
                 <View style={styles.selectedFoodCard}>
@@ -322,7 +324,9 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
                   </View>
 
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.selectedFoodLabel}>SELECTED FOOD</Text>
+                    <Text style={styles.selectedFoodLabel}>
+                      SELECTED FOOD
+                    </Text>
 
                     <Text style={styles.selectedFoodName}>
                       {selectedFood.name}
@@ -341,8 +345,6 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
                   </Pressable>
                 </View>
               )}
-
-              {/* Serving Size */}
 
               <Text style={styles.inputLabel}>Serving size</Text>
 
@@ -370,8 +372,6 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
                   <Text style={styles.dropdownArrow}>⌄</Text>
                 </Pressable>
               </View>
-
-              {/* Unit Dropdown */}
 
               {showUnitDropdown && (
                 <View style={styles.unitDropdown}>
@@ -402,20 +402,18 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
                 </View>
               )}
 
-              {/* Input Error */}
-
               {showInputError && (
                 <Text style={styles.errorText}>
                   Select a food and enter a valid quantity first.
                 </Text>
               )}
 
-              {/* Nutrition Preview */}
-
               <View style={styles.nutritionCard}>
                 <View style={styles.previewHeader}>
                   <View>
-                    <Text style={styles.previewTitle}>Nutrition Preview</Text>
+                    <Text style={styles.previewTitle}>
+                      Nutrition Preview
+                    </Text>
 
                     <Text style={styles.previewSubtitle}>
                       {calculated
@@ -468,18 +466,16 @@ export default function AddFoodScreen({ mealTitle, onBack, onAddFood }: Props) {
                 </Text>
               </View>
 
-              {/* Calculate */}
-
               <Pressable
                 onPress={handleCalculate}
                 style={styles.calculateButton}
               >
                 <Text style={styles.calculateButtonText}>
-                  {calculated ? "Recalculate Nutrition" : "Calculate Nutrition"}
+                  {calculated
+                    ? "Recalculate Nutrition"
+                    : "Calculate Nutrition"}
                 </Text>
               </Pressable>
-
-              {/* Add Food */}
 
               <Pressable
                 onPress={handleAddFood}
@@ -545,8 +541,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  // Header
-
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -606,8 +600,6 @@ const styles = StyleSheet.create({
     marginBottom: 9,
   },
 
-  // Search
-
   searchContainer: {
     minHeight: 52,
     borderWidth: 1,
@@ -628,8 +620,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: TEXT_DARK,
   },
-
-  // Search Results
 
   searchResults: {
     backgroundColor: "#FFFFFF",
