@@ -11,7 +11,6 @@ import {
   Alert,
 } from "react-native";
 
-import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -25,38 +24,16 @@ import {
 import { Colors } from "../../theme/colors";
 import GlassCard from "../../components/cards/GlassCard";
 
-type MealType = {
-  id: string;
-  title: string;
-  gradient: readonly [string, string];
-};
-
 const PRIMARY = Colors.light.primary;
 const BACKGROUND = Colors.light.background;
 const TEXT_DARK = "#20233A";
-const TEXT_MUTED = "#8A8FA5";
+const TEXT_MUTED = "#737B94";
 
-const mealTypes: MealType[] = [
-  {
-    id: "breakfast",
-    title: "Breakfast",
-    gradient: ["#FF7E8B", "#FF9F85"],
-  },
-  {
-    id: "lunch",
-    title: "Lunch",
-    gradient: ["#4A55D6", "#7B97F2"],
-  },
-  {
-    id: "snacks",
-    title: "Snacks",
-    gradient: ["#FF8FB1", "#F5447C"],
-  },
-  {
-    id: "dinner",
-    title: "Dinner",
-    gradient: ["#6A62D6", "#3D3A9E"],
-  },
+const mealTypes = [
+  { id: "breakfast", title: "Breakfast" },
+  { id: "lunch", title: "Lunch" },
+  { id: "snacks", title: "Snacks" },
+  { id: "dinner", title: "Dinner" },
 ];
 
 const detectedFoods = [
@@ -105,6 +82,7 @@ export default function FoodDetailsScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
 
+      {/* Header */}
       <View
         style={[
           styles.fixedHeader,
@@ -122,7 +100,7 @@ export default function FoodDetailsScreen() {
         </Pressable>
 
         <View style={styles.headerTitle}>
-          <ScanLine size={15} color={PRIMARY} />
+          <ScanLine size={16} color={PRIMARY} />
           <Text style={styles.headerText}>FOOD SCAN</Text>
         </View>
 
@@ -136,9 +114,32 @@ export default function FoodDetailsScreen() {
           paddingBottom: insets.bottom + 25,
         }}
       >
-        <View style={styles.mainCardWrapper}>
-          <GlassCard style={styles.mainCard}>
+        {/* Full-width food photo */}
+        <View style={styles.photoContainer}>
+          {photoUri ? (
+            <Image
+              source={{ uri: photoUri }}
+              style={styles.photo}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={styles.photoPlaceholder}>
+              <Camera size={38} color={PRIMARY} />
+              <Text style={styles.placeholderText}>Food Photo</Text>
+            </View>
+          )}
+
+          <View style={styles.photoBadge}>
+            <ScanLine size={13} color="#FFFFFF" />
+            <Text style={styles.photoBadgeText}>FOOD PHOTO</Text>
+          </View>
+        </View>
+
+        {/* Nutrition card overlaps the bottom of the photo */}
+        <View style={styles.nutritionCardWrapper}>
+          <GlassCard style={styles.nutritionCard}>
             <View style={styles.cardContent}>
+              {/* Detected foods */}
               <View style={styles.foodHeader}>
                 <Text style={styles.sectionTitle}>Detected Foods</Text>
 
@@ -149,12 +150,21 @@ export default function FoodDetailsScreen() {
                 </View>
               </View>
 
-              <View style={styles.foodContainer}>
+              {/* Food names as horizontal rows */}
+              <View style={styles.foodList}>
                 {detectedFoods.map((food, index) => (
-                  <View key={food.name} style={styles.foodItem}>
-                    <Text style={styles.foodName}>{food.name}</Text>
+                  <View key={food.name}>
+                    <View style={styles.foodRow}>
+                      <View style={styles.foodDot} />
 
-                    <Text style={styles.foodAmount}>{food.amount}</Text>
+                      <Text style={styles.foodName}>
+                        {food.name}
+                      </Text>
+
+                      <Text style={styles.foodAmount}>
+                        {food.amount}
+                      </Text>
+                    </View>
 
                     {index !== detectedFoods.length - 1 && (
                       <View style={styles.foodDivider} />
@@ -163,76 +173,50 @@ export default function FoodDetailsScreen() {
                 ))}
               </View>
 
-              <View>
-                <View style={styles.calorieBlock}>
-                  <View style={styles.calorieRow}>
+              {/* Calories */}
+              <View style={styles.calorieBlock}>
+                <View style={styles.calorieRow}>
+                  <Image
+                    source={require("../../assets/images/nutrition/calories.webp")}
+                    style={styles.calorieImage}
+                    resizeMode="contain"
+                  />
+
+                  <Text style={styles.calorieValue}>--</Text>
+                  <Text style={styles.calorieUnit}>kcal</Text>
+                </View>
+
+                <Text style={styles.calorieLabel}>Total Calories</Text>
+              </View>
+
+              {/* Macronutrients */}
+              <View style={styles.macroRow}>
+                {macros.map(({ label, image }) => (
+                  <View key={label} style={styles.macroItem}>
                     <Image
-                      source={require("../../assets/images/nutrition/calories.webp")}
-                      style={styles.calorieImage}
+                      source={image}
+                      style={styles.macroImage}
                       resizeMode="contain"
                     />
 
-                    <Text style={styles.calorieValue}>--</Text>
+                    <Text style={styles.macroValue}>--</Text>
+                    <Text style={styles.macroLabel}>{label}</Text>
                   </View>
-
-                  <Text style={styles.calorieLabel}>Calories</Text>
-                </View>
-
-                <View style={styles.macroRow}>
-                  {macros.map(({ label, image }) => (
-                    <View key={label} style={styles.macroItem}>
-                      <View
-                        style={[
-                          styles.macroIcon,
-                        ]}
-                      >
-                        <Image
-                          source={image}
-                          style={styles.macroImage}
-                          resizeMode="contain"
-                        />
-                      </View>
-
-                      <Text style={styles.macroValue}>--</Text>
-
-                      <Text style={styles.macroLabel}>{label}</Text>
-                    </View>
-                  ))}
-                </View>
+                ))}
               </View>
             </View>
           </GlassCard>
-
-          <View style={styles.photoWrapper}>
-            <View style={styles.photoFrame}>
-              {photoUri ? (
-                <Image
-                  source={{ uri: photoUri }}
-                  style={styles.photo}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={styles.photoPlaceholder}>
-                  <Camera size={30} color={PRIMARY} />
-                </View>
-              )}
-            </View>
-
-            <View style={styles.photoBadge}>
-              <ScanLine size={12} color="#FFFFFF" />
-            </View>
-          </View>
         </View>
 
+        {/* Meal category */}
         <View style={styles.categorySection}>
           <View style={styles.categoryHeader}>
             <Text style={styles.sectionTitle}>Meal Category</Text>
-
             <Text style={styles.hintText}>Choose one</Text>
           </View>
 
           <View style={styles.mealGrid}>
-            {mealTypes.map(({ id, title, gradient }) => {
+            {mealTypes.map(({ id, title }) => {
               const isSelected = selectedMeal === id;
 
               return (
@@ -240,57 +224,57 @@ export default function FoodDetailsScreen() {
                   key={id}
                   onPress={() => setSelectedMeal(id)}
                   style={({ pressed }) => [
-                    styles.mealItem,
+                    styles.mealButton,
+                    isSelected && styles.selectedMealButton,
                     pressed && styles.pressed,
                   ]}
                 >
-                  <LinearGradient
-                    colors={gradient}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.mealCard}
+                  <Text
+                    style={[
+                      styles.mealText,
+                      isSelected && styles.selectedMealText,
+                    ]}
                   >
-                    <Text style={styles.mealText}>{title}</Text>
+                    {title}
+                  </Text>
 
-                    {isSelected && (
-                      <View style={styles.checkCircle}>
-                        <Check size={13} color={PRIMARY} strokeWidth={3} />
-                      </View>
-                    )}
-                  </LinearGradient>
+                  {isSelected && (
+                    <View style={styles.checkCircle}>
+                      <Check
+                        size={13}
+                        color="#FFFFFF"
+                        strokeWidth={3}
+                      />
+                    </View>
+                  )}
                 </Pressable>
               );
             })}
           </View>
         </View>
 
+        {/* Action buttons */}
         <View style={styles.buttonSection}>
           <Pressable
             onPress={handleSaveMeal}
             style={({ pressed }) => [
-              styles.glassButton,
+              styles.saveButton,
               pressed && styles.pressed,
             ]}
           >
-            <View style={styles.buttonIcon}>
-              <Check size={17} color={PRIMARY} strokeWidth={3} />
-            </View>
-
-            <Text style={styles.glassButtonText}>Save Meal</Text>
+            <Check size={19} color="#FFFFFF" strokeWidth={2.8} />
+            <Text style={styles.saveButtonText}>Save Meal</Text>
           </Pressable>
 
           <Pressable
             onPress={handleChooseAnotherPhoto}
             style={({ pressed }) => [
-              styles.glassButton,
+              styles.chooseButton,
               pressed && styles.pressed,
             ]}
           >
-            <View style={styles.buttonIcon}>
-              <Camera size={17} color={PRIMARY} strokeWidth={2.3} />
-            </View>
-
-            <Text style={styles.glassButtonText}>
+            <Camera size={18} color={PRIMARY} />
+            <Text style={styles.chooseButtonText}>
               Choose Another Photo
             </Text>
           </Pressable>
@@ -325,7 +309,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.75)",
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#FFFFFF",
     alignItems: "center",
@@ -349,74 +333,70 @@ const styles = StyleSheet.create({
     width: 42,
   },
 
-  mainCardWrapper: {
-    marginHorizontal: 17,
-    marginTop: 68,
+  photoContainer: {
+    width: "100%",
+    height: 300,
+    backgroundColor: "#DDE2F5",
     position: "relative",
-  },
-
-  mainCard: {
-    borderRadius: 27,
-    padding: 0,
-  },
-
-  cardContent: {
-    paddingHorizontal: 0,
-    paddingTop: 57,
-    paddingBottom: 2,
-  },
-
-  photoWrapper: {
-    position: "absolute",
-    alignSelf: "center",
-    top: -70,
-    zIndex: 5,
-    elevation: 8,
-  },
-
-  photoFrame: {
-    width: 140,
-    height: 140,
-    borderRadius: 25,
-    padding: 5,
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#30375B",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.17,
-    shadowRadius: 9,
-    elevation: 7,
   },
 
   photo: {
     width: "100%",
     height: "100%",
-    borderRadius: 21,
   },
 
   photoPlaceholder: {
     flex: 1,
-    borderRadius: 21,
-    backgroundColor: "#EEF0FF",
     alignItems: "center",
     justifyContent: "center",
+    gap: 9,
+  },
+
+  placeholderText: {
+    fontSize: 14,
+    fontFamily: "Outfit_600SemiBold",
+    color: TEXT_MUTED,
   },
 
   photoBadge: {
     position: "absolute",
-    right: -5,
-    bottom: -4,
-    width: 29,
-    height: 29,
-    borderRadius: 15,
-    backgroundColor: PRIMARY,
-    borderWidth: 3,
-    borderColor: "#FFFFFF",
+    top: 16,
+    right: 18,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 6,
+    backgroundColor: "rgba(32,35,58,0.72)",
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+
+  photoBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    letterSpacing: 0.8,
+    fontFamily: "Outfit_700Bold",
+  },
+
+  nutritionCardWrapper: {
+    marginHorizontal: 17,
+    marginTop: -65,
+    zIndex: 2,
+  },
+
+  nutritionCard: {
+    borderRadius: 25,
+    padding: 0,
+  },
+
+  cardContent: {
+    paddingHorizontal: 17,
+    paddingTop: 19,
+    paddingBottom: 17,
   },
 
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontFamily: "Outfit_700Bold",
     color: TEXT_DARK,
   },
@@ -429,92 +409,100 @@ const styles = StyleSheet.create({
   },
 
   countBadge: {
-    backgroundColor: "#EEF0FF",
+    backgroundColor: "#E5E9FF",
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 10,
+    borderRadius: 9,
   },
 
   countText: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: "Outfit_700Bold",
     color: PRIMARY,
   },
 
-  foodContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    backgroundColor: "#F7F8FD",
-    borderRadius: 15,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    marginBottom: 22,
+  foodList: {
+    backgroundColor: "#F1F3FC",
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 5,
+    marginBottom: 17,
   },
 
-  foodItem: {
+  foodRow: {
+    minHeight: 37,
     flexDirection: "row",
     alignItems: "center",
-    marginRight: 8,
-    marginVertical: 4,
+  },
+
+  foodDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: PRIMARY,
+    marginRight: 10,
   },
 
   foodName: {
-    fontSize: 13,
+    flex: 1,
+    fontSize: 15,
     fontFamily: "Outfit_600SemiBold",
     color: TEXT_DARK,
   },
 
   foodAmount: {
-    fontSize: 11,
-    fontFamily: "Outfit_500Medium",
-    color: PRIMARY,
-    marginLeft: 4,
+    fontSize: 14,
+    fontFamily: "Outfit_600SemiBold",
+    color: "#5365C8",
   },
 
   foodDivider: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "#B7BCD4",
-    marginLeft: 8,
+    height: 1,
+    backgroundColor: "#DDE1F1",
   },
 
   calorieBlock: {
     alignItems: "center",
-    paddingBottom: 18,
+    paddingBottom: 13,
     borderBottomWidth: 1,
-    borderBottomColor: "#EEF0F6",
+    borderBottomColor: "#E2E5F0",
   },
 
   calorieRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 7,
   },
 
   calorieImage: {
-    width: 36,
-    height: 36,
+    width: 37,
+    height: 37,
   },
 
   calorieValue: {
-    fontSize: 42,
-    lineHeight: 50,
+    fontSize: 38,
+    lineHeight: 45,
     fontFamily: "Outfit_700Bold",
     color: TEXT_DARK,
   },
 
-  calorieLabel: {
+  calorieUnit: {
     fontSize: 13,
-    fontFamily: "Outfit_500Medium",
+    fontFamily: "Outfit_600SemiBold",
+    color: TEXT_MUTED,
+    marginTop: 10,
+  },
+
+  calorieLabel: {
+    fontSize: 12,
+    fontFamily: "Outfit_600SemiBold",
     color: TEXT_MUTED,
     marginTop: 1,
   },
 
   macroRow: {
     flexDirection: "row",
-    marginTop: 18,
+    marginTop: 13,
   },
 
   macroItem: {
@@ -522,18 +510,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  macroIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
-  },
-
   macroImage: {
-    width: 48,
-    height: 48,
+    width: 39,
+    height: 39,
+    marginBottom: 3,
   },
 
   macroValue: {
@@ -544,15 +524,16 @@ const styles = StyleSheet.create({
 
   macroLabel: {
     fontSize: 10,
-    letterSpacing: 0.8,
-    fontFamily: "Outfit_500Medium",
+    letterSpacing: 0.7,
+    fontFamily: "Outfit_600SemiBold",
     color: TEXT_MUTED,
-    marginTop: 1,
+    marginTop: 2,
   },
 
+  // Meal category
   categorySection: {
     marginHorizontal: 19,
-    marginTop: 22,
+    marginTop: 21,
   },
 
   categoryHeader: {
@@ -572,70 +553,91 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: 10,
+    rowGap: 9,
   },
 
-  mealItem: {
+  mealButton: {
     width: "48.5%",
-  },
-
-  mealCard: {
     height: 47,
-    borderRadius: 13,
     paddingHorizontal: 13,
+    borderRadius: 13,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1.2,
+    borderColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    shadowColor: "#8992B8",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.09,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+
+  selectedMealButton: {
+    borderColor: PRIMARY,
+    backgroundColor: "#EEF0FF",
   },
 
   mealText: {
     fontSize: 13,
     fontFamily: "Outfit_600SemiBold",
-    color: "#FFFFFF",
+    color: TEXT_DARK,
+  },
+
+  selectedMealText: {
+    color: PRIMARY,
   },
 
   checkCircle: {
     width: 21,
     height: 21,
     borderRadius: 11,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: PRIMARY,
     alignItems: "center",
     justifyContent: "center",
   },
 
   buttonSection: {
     marginHorizontal: 19,
-    marginTop: 20,
-    gap: 10,
+    marginTop: 17,
+    gap: 9,
   },
 
-  glassButton: {
+  saveButton: {
     minHeight: 50,
     borderRadius: 15,
-    backgroundColor: "rgba(255,255,255,0.72)",
-    borderWidth: 1.2,
+    backgroundColor: PRIMARY,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+    shadowColor: PRIMARY,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    elevation: 3,
+  },
+
+  saveButtonText: {
+    fontSize: 15,
+    fontFamily: "Outfit_700Bold",
+    color: "#FFFFFF",
+  },
+
+  chooseButton: {
+    minHeight: 47,
+    borderRadius: 14,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
     borderColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 9,
-    shadowColor: "#AAB1D1",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.1,
-    shadowRadius: 5,
-    elevation: 2,
   },
 
-  buttonIcon: {
-    width: 27,
-    height: 27,
-    borderRadius: 9,
-    backgroundColor: "#EEF0FF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  glassButtonText: {
+  chooseButtonText: {
     fontSize: 14,
     fontFamily: "Outfit_600SemiBold",
     color: PRIMARY,

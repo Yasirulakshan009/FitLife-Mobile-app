@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -392,16 +391,11 @@ export default function NutritionScreen({
     setCalendarMonth(newMonth);
   };
 
-  const handleTipSwipe = (
-    event: NativeSyntheticEvent<NativeScrollEvent>
-  ) => {
+  const handleTipSwipe = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offsetX = event.nativeEvent.contentOffset.x;
     const index = Math.round(offsetX / TIP_CARD_WIDTH);
 
-    const safeIndex = Math.max(
-      0,
-      Math.min(index, nutritionTips.length - 1)
-    );
+    const safeIndex = Math.max(0, Math.min(index, nutritionTips.length - 1));
 
     setTipIndex(safeIndex);
   };
@@ -424,6 +418,21 @@ export default function NutritionScreen({
   const consumedCarbs = dailyNutrition.carbs;
   const consumedFat = dailyNutrition.fat;
 
+  // Calculate calories remaining for unlogged meals
+  const remainingCalories = Math.max(0, goals.dailyCalories - consumedCalories);
+
+  // Count meals that have not been logged yet
+  const remainingMealsCount = meals.filter((meal) => {
+    const mealData = dailyNutrition.meals[meal.id];
+    return !mealData?.isLogged;
+  }).length;
+
+  // Calculate recommended calories per remaining meal
+  const recommendedCaloriesPerMeal =
+    remainingMealsCount > 0
+      ? Math.round(remainingCalories / remainingMealsCount)
+      : 0;
+
   const displayMonth = calendarMonth.toLocaleDateString("en-US", {
     month: "long",
     year: "numeric",
@@ -437,12 +446,7 @@ export default function NutritionScreen({
   ) => (
     <View style={styles.nutrientRow}>
       <View style={styles.nutrientNameContainer}>
-        <View
-          style={[
-            styles.nutrientDot,
-            { backgroundColor: color },
-          ]}
-        />
+        <View style={[styles.nutrientDot, { backgroundColor: color }]} />
         <Text style={styles.nutrientLabel}>{label}</Text>
       </View>
 
@@ -471,9 +475,7 @@ export default function NutritionScreen({
         >
           <View style={styles.header}>
             <View>
-              <Text style={styles.headerSubtitle}>
-                YOUR DAILY NUTRITION
-              </Text>
+              <Text style={styles.headerSubtitle}>YOUR DAILY NUTRITION</Text>
               <Text style={styles.headerTitle}>Food Diary</Text>
             </View>
 
@@ -509,10 +511,7 @@ export default function NutritionScreen({
                 onPress={() => changeSelectedDate(1)}
                 disabled={isToday}
               >
-                <ChevronRight
-                  size={19}
-                  color={isToday ? "#B9BED8" : PRIMARY}
-                />
+                <ChevronRight size={19} color={isToday ? "#B9BED8" : PRIMARY} />
               </Pressable>
             </View>
           </View>
@@ -527,18 +526,14 @@ export default function NutritionScreen({
                   <ChevronLeft size={21} color={PRIMARY} />
                 </Pressable>
 
-                <Text style={styles.monthTitle}>
-                  {displayMonth}
-                </Text>
+                <Text style={styles.monthTitle}>{displayMonth}</Text>
 
                 <Pressable
                   style={styles.monthArrow}
                   onPress={() => changeCalendarMonth(1)}
                   disabled={
-                    calendarMonth.getFullYear() ===
-                      new Date().getFullYear() &&
-                    calendarMonth.getMonth() ===
-                      new Date().getMonth()
+                    calendarMonth.getFullYear() === new Date().getFullYear() &&
+                    calendarMonth.getMonth() === new Date().getMonth()
                   }
                 >
                   <ChevronRight
@@ -546,8 +541,7 @@ export default function NutritionScreen({
                     color={
                       calendarMonth.getFullYear() ===
                         new Date().getFullYear() &&
-                      calendarMonth.getMonth() ===
-                        new Date().getMonth()
+                      calendarMonth.getMonth() === new Date().getMonth()
                         ? "#B9BED8"
                         : PRIMARY
                     }
@@ -556,29 +550,20 @@ export default function NutritionScreen({
               </View>
 
               <View style={styles.weekDaysRow}>
-                {[
-                  "Mon",
-                  "Tue",
-                  "Wed",
-                  "Thu",
-                  "Fri",
-                  "Sat",
-                  "Sun",
-                ].map((day) => (
-                  <Text key={day} style={styles.weekDayText}>
-                    {day}
-                  </Text>
-                ))}
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
+                  (day) => (
+                    <Text key={day} style={styles.weekDayText}>
+                      {day}
+                    </Text>
+                  )
+                )}
               </View>
 
               <View style={styles.calendarGrid}>
                 {calendarDays.map((day, index) => {
                   if (day === null) {
                     return (
-                      <View
-                        key={`empty-${index}`}
-                        style={styles.calendarDay}
-                      />
+                      <View key={`empty-${index}`} style={styles.calendarDay} />
                     );
                   }
 
@@ -588,13 +573,11 @@ export default function NutritionScreen({
                     day
                   );
 
-                  const isSelected =
-                    getDateKey(date) === selectedDateKey;
+                  const isSelected = getDateKey(date) === selectedDateKey;
 
                   const isFuture = getDateKey(date) > todayKey;
 
-                  const isCurrentDay =
-                    getDateKey(date) === todayKey;
+                  const isCurrentDay = getDateKey(date) === todayKey;
 
                   return (
                     <Pressable
@@ -612,8 +595,7 @@ export default function NutritionScreen({
                       <Text
                         style={[
                           styles.calendarDayText,
-                          isSelected &&
-                            styles.selectedCalendarDayText,
+                          isSelected && styles.selectedCalendarDayText,
                           isFuture && styles.futureCalendarDayText,
                           isCurrentDay &&
                             !isSelected &&
@@ -631,9 +613,7 @@ export default function NutritionScreen({
                 style={styles.closeCalendarButton}
                 onPress={() => setCalendarVisible(false)}
               >
-                <Text style={styles.closeCalendarText}>
-                  Close Calendar
-                </Text>
+                <Text style={styles.closeCalendarText}>Close Calendar</Text>
               </Pressable>
             </View>
           )}
@@ -646,9 +626,7 @@ export default function NutritionScreen({
                   <Flame size={19} color={PRIMARY} />
                 </View>
 
-                <Text style={styles.summaryTitle}>
-                  Nutrition History
-                </Text>
+                <Text style={styles.summaryTitle}>Nutrition History</Text>
               </View>
             </View>
 
@@ -664,9 +642,7 @@ export default function NutritionScreen({
 
               <View style={styles.calorieDetails}>
                 <Text style={styles.nutrientLabel}>Calories</Text>
-                <Text style={styles.calorieSubtext}>
-                  Daily energy intake
-                </Text>
+                <Text style={styles.calorieSubtext}>Daily energy intake</Text>
               </View>
 
               <View style={styles.nutrientValues}>
@@ -724,9 +700,7 @@ export default function NutritionScreen({
             {renderNutrientRow(
               "Water Intake",
               formatWater(consumedWater),
-              loadingGoals
-                ? "..."
-                : formatWater(goals.dailyWater),
+              loadingGoals ? "..." : formatWater(goals.dailyWater),
               "#4B9CE2"
             )}
           </GlassCard>
@@ -745,13 +719,8 @@ export default function NutritionScreen({
               </View>
 
               <View style={styles.mealCount}>
-                <Utensils
-                  size={14}
-                  color={Colors.light.primary}
-                />
-                <Text style={styles.mealCountText}>
-                  4 Meals
-                </Text>
+                <Utensils size={14} color={Colors.light.primary} />
+                <Text style={styles.mealCountText}>4 Meals</Text>
               </View>
             </View>
 
@@ -764,22 +733,17 @@ export default function NutritionScreen({
                 // Get actual meal information from Firestore
                 const mealData = dailyNutrition.meals[meal.id];
 
-                const isMealLogged =
-                  mealData?.isLogged ?? false;
+                const isMealLogged = mealData?.isLogged ?? false;
 
                 const mealFoods = mealData?.foods ?? [];
 
-                const mealCalories =
-                  mealData?.calories ?? 0;
+                const mealCalories = mealData?.calories ?? 0;
 
                 return (
                   <Pressable
                     key={meal.id}
                     onPress={() => openMeal(meal)}
-                    style={[
-                      styles.mealShadow,
-                      { shadowColor: meal.glow },
-                    ]}
+                    style={[styles.mealShadow, { shadowColor: meal.glow }]}
                   >
                     <LinearGradient
                       colors={meal.gradient}
@@ -794,9 +758,7 @@ export default function NutritionScreen({
 
                       <View style={styles.mealContent}>
                         <View style={styles.mealTop}>
-                          <Text style={styles.mealTitle}>
-                            {meal.title}
-                          </Text>
+                          <Text style={styles.mealTitle}>{meal.title}</Text>
 
                           {isMealLogged ? (
                             <View style={styles.itemsContainer}>
@@ -810,21 +772,13 @@ export default function NutritionScreen({
                               ))}
                             </View>
                           ) : (
-                            <View
-                              style={styles.recommendationContainer}
-                            >
-                              <Text
-                                style={styles.recommendationLabel}
-                              >
+                            <View style={styles.recommendationContainer}>
+                              <Text style={styles.recommendationLabel}>
                                 Recommended
                               </Text>
 
-                              <Text
-                                style={styles.recommendationValue}
-                              >
-                                {Math.round(
-                                  goals.dailyCalories / 4
-                                ).toLocaleString()}{" "}
+                              <Text style={styles.recommendationValue}>
+                                {recommendedCaloriesPerMeal.toLocaleString()}{" "}
                                 kcal
                               </Text>
                             </View>
@@ -835,9 +789,7 @@ export default function NutritionScreen({
                           {isMealLogged ? (
                             <Text style={styles.mealCalories}>
                               {mealCalories.toLocaleString()}
-                              <Text style={styles.mealCaloriesUnit}>
-                                {" "}kcal
-                              </Text>
+                              <Text style={styles.mealCaloriesUnit}> kcal</Text>
                             </Text>
                           ) : (
                             <View style={styles.addFoodButton}>
@@ -870,9 +822,7 @@ export default function NutritionScreen({
           <View style={styles.tipsSection}>
             <View style={styles.tipsHeader}>
               <View>
-                <Text style={styles.tipsTitle}>
-                  Nutrition Tips
-                </Text>
+                <Text style={styles.tipsTitle}>Nutrition Tips</Text>
 
                 <Text style={styles.tipsSubtitle}>
                   Small tips for a healthier lifestyle
@@ -891,28 +841,17 @@ export default function NutritionScreen({
               contentContainerStyle={styles.tipsScrollContent}
             >
               {nutritionTips.map((tip, index) => (
-                <View
-                  key={index}
-                  style={styles.tipItemWrapper}
-                >
+                <View key={index} style={styles.tipItemWrapper}>
                   <GlassCard style={styles.tipCard}>
-                    <Text style={styles.tipNumber}>
-                      TIP 0{index + 1} / 04
-                    </Text>
+                    <Text style={styles.tipNumber}>TIP 0{index + 1} / 04</Text>
 
-                    <Text style={styles.tipCardTitle}>
-                      {tip.title}
-                    </Text>
+                    <Text style={styles.tipCardTitle}>{tip.title}</Text>
 
-                    <Text style={styles.tipDescription}>
-                      {tip.description}
-                    </Text>
+                    <Text style={styles.tipDescription}>{tip.description}</Text>
 
                     <View style={styles.tipDivider} />
 
-                    <Text style={styles.tipExamples}>
-                      {tip.examples}
-                    </Text>
+                    <Text style={styles.tipExamples}>{tip.examples}</Text>
                   </GlassCard>
 
                   <Image
