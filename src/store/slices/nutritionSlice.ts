@@ -16,7 +16,7 @@ export interface FoodNutrition {
   potassium: number | null;
 }
 
-export interface DailyNutritionState extends FoodNutrition {
+export interface DailyNutritionEntry extends FoodNutrition {
   meals: Record<
     string,
     {
@@ -26,6 +26,33 @@ export interface DailyNutritionState extends FoodNutrition {
     }
   >;
   consumedWater: number;
+}
+
+interface DailyNutritionState extends DailyNutritionEntry {
+  byDate: Record<string, DailyNutritionEntry>;
+}
+
+interface DailyNutritionPayload {
+  dateKey: string;
+  totals: {
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    meals: Record<
+      string,
+      {
+        calories: number;
+        foods: string[];
+        isLogged: boolean;
+      }
+    >;
+  };
+}
+
+interface WaterPayload {
+  dateKey: string;
+  amount: number;
 }
 
 const initialState: DailyNutritionState = {
@@ -41,35 +68,74 @@ const initialState: DailyNutritionState = {
   cholesterol: 0,
   sodium: 0,
   potassium: 0,
-
   meals: {},
   consumedWater: 0,
+  byDate: {},
 };
+
+const createEmptyEntry = (): DailyNutritionEntry => ({
+  calories: 0,
+  fat: 0,
+  saturatedFat: 0,
+  monounsaturatedFat: 0,
+  polyunsaturatedFat: 0,
+  protein: 0,
+  carbs: 0,
+  fiber: 0,
+  sugar: 0,
+  cholesterol: 0,
+  sodium: 0,
+  potassium: 0,
+  meals: {},
+  consumedWater: 0,
+});
 
 const nutritionSlice = createSlice({
   name: "nutrition",
   initialState,
+
   reducers: {
     setDailyNutrition: (
       state,
-      action: PayloadAction<FoodNutrition & {
-        meals: DailyNutritionState["meals"];
-      }>
+      action: PayloadAction<
+        FoodNutrition & {
+          meals: DailyNutritionEntry["meals"];
+        }
+      >
     ) => {
-      state.calories = action.payload.calories;
-      state.fat = action.payload.fat;
-      state.saturatedFat = action.payload.saturatedFat;
-      state.monounsaturatedFat = action.payload.monounsaturatedFat;
-      state.polyunsaturatedFat = action.payload.polyunsaturatedFat;
-      state.protein = action.payload.protein;
-      state.carbs = action.payload.carbs;
-      state.fiber = action.payload.fiber;
-      state.sugar = action.payload.sugar;
-      state.cholesterol = action.payload.cholesterol;
-      state.sodium = action.payload.sodium;
-      state.potassium = action.payload.potassium;
+      Object.assign(state, action.payload);
+    },
 
-      state.meals = action.payload.meals;
+    setDailyNutritionForDate: (
+      state,
+      action: PayloadAction<DailyNutritionPayload>
+    ) => {
+      const { dateKey, totals } = action.payload;
+
+      const previous = state.byDate[dateKey] ?? createEmptyEntry();
+
+      state.byDate[dateKey] = {
+        ...previous,
+        calories: totals.calories,
+        protein: totals.protein,
+        carbs: totals.carbs,
+        fat: totals.fat,
+        meals: totals.meals,
+      };
+    },
+
+    setConsumedWaterForDate: (
+      state,
+      action: PayloadAction<WaterPayload>
+    ) => {
+      const { dateKey, amount } = action.payload;
+
+      const previous = state.byDate[dateKey] ?? createEmptyEntry();
+
+      state.byDate[dateKey] = {
+        ...previous,
+        consumedWater: amount,
+      };
     },
 
     setConsumedWater: (state, action: PayloadAction<number>) => {
@@ -89,16 +155,18 @@ const nutritionSlice = createSlice({
       state.cholesterol = 0;
       state.sodium = 0;
       state.potassium = 0;
-
       state.meals = {};
       state.consumedWater = 0;
+      state.byDate = {};
     },
   },
 });
 
 export const {
   setDailyNutrition,
+  setDailyNutritionForDate,
   setConsumedWater,
+  setConsumedWaterForDate,
   resetDailyNutrition,
 } = nutritionSlice.actions;
 

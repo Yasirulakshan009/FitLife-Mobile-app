@@ -50,6 +50,14 @@ import {
 
 import { useNavigation } from "@react-navigation/native";
 
+import { useDispatch, useSelector } from "react-redux";
+import type { RootState, AppDispatch } from "../../store/store";
+import {
+  setDailyNutrition,
+  setConsumedWater,
+  resetDailyNutrition,
+} from "../../store/slices/nutritionSlice";
+
 import FoodScannerScreen from "../food-scanner/FoodScannerScreen";
 import AIMealIdeasScreen from "../meal-ideas/AIMealIdeasScreen";
 
@@ -224,9 +232,11 @@ export default function HomeScreen() {
   const [showMealIdeas, setShowMealIdeas] = useState(false);
 
   const navigation = useNavigation<any>();
+  const dispatch = useDispatch<AppDispatch>();
 
   const user = auth.currentUser;
   const userName = user?.displayName || "User";
+
   const userInitials = userName
     .trim()
     .split(/\s+/)
@@ -245,26 +255,18 @@ export default function HomeScreen() {
   const [loadingGoals, setLoadingGoals] = useState(true);
   const [goalsError, setGoalsError] = useState(false);
 
-  // Live nutrition totals from Food Diary
-  const [dailyTotals, setDailyTotals] = useState<DailyNutritionTotals>({
-    calories: 0,
-    protein: 0,
-    carbs: 0,
-    fat: 0,
-    meals: {},
-  });
+  // Read nutrition and water information from Redux.
+  const dailyNutrition = useSelector((state: RootState) => state.nutrition);
 
-  const consumedCalories = dailyTotals.calories;
-  const consumedProtein = dailyTotals.protein;
-  const consumedCarbs = dailyTotals.carbs;
-  const consumedFat = dailyTotals.fat;
+  const consumedCalories = Number(dailyNutrition.calories) || 0;
+  const consumedProtein = Number(dailyNutrition.protein) || 0;
+  const consumedCarbs = Number(dailyNutrition.carbs) || 0;
+  const consumedFat = Number(dailyNutrition.fat) || 0;
+  const consumedWater = Number(dailyNutrition.consumedWater) || 0;
 
-  // Water intake
-  const [consumedWater, setConsumedWater] = useState(0);
   const [lastDrink, setLastDrink] = useState<Date | null>(null);
   const [waterUpdating, setWaterUpdating] = useState(false);
 
-  // Local date in YYYY-MM-DD format
   const todayKey = useMemo(() => {
     const now = new Date();
     const year = now.getFullYear();
@@ -274,7 +276,7 @@ export default function HomeScreen() {
     return `${year}-${month}-${day}`;
   }, []);
 
-  // Subscribe to user profile and nutrition goals
+  // Load personal details and nutrition goals from Firestore.
   useEffect(() => {
     if (!user?.uid) {
       setNutritionGoals(null);
@@ -338,25 +340,36 @@ export default function HomeScreen() {
     return unsubscribe;
   }, [user?.uid]);
 
-  // Subscribe to today's meals and water intake
+  // Subscribe to today's nutrition and water data.
+  // Firebase remains the source of truth; Redux stores the latest result.
   useEffect(() => {
     if (!user?.uid) {
-      setDailyTotals({
-        calories: 0,
-        protein: 0,
-        carbs: 0,
-        fat: 0,
-        meals: {},
-      });
-
-      setConsumedWater(0);
+      dispatch(resetDailyNutrition());
       setLastDrink(null);
       return;
     }
 
     const unsubscribeNutrition = subscribeToDailyNutrition(
       todayKey,
-      setDailyTotals,
+      (totals: DailyNutritionTotals) => {
+        dispatch(
+          setDailyNutrition({
+            calories: totals.calories,
+            fat: totals.fat,
+            saturatedFat: 0,
+            monounsaturatedFat: 0,
+            polyunsaturatedFat: 0,
+            protein: totals.protein,
+            carbs: totals.carbs,
+            fiber: 0,
+            sugar: 0,
+            cholesterol: 0,
+            sodium: 0,
+            potassium: 0,
+            meals: totals.meals,
+          })
+        );
+      },
       (error) => {
         console.log("Daily nutrition subscription error:", error);
       }
@@ -365,7 +378,7 @@ export default function HomeScreen() {
     const unsubscribeWater = subscribeToWaterIntake(
       todayKey,
       (water) => {
-        setConsumedWater(Number(water.amountMl) || 0);
+        dispatch(setConsumedWater(Number(water.amountMl) || 0));
 
         const timestamp = water.updatedAt as { toDate?: () => Date } | null;
 
@@ -385,7 +398,7 @@ export default function HomeScreen() {
       unsubscribeNutrition();
       unsubscribeWater();
     };
-  }, [user?.uid, todayKey]);
+  }, [user?.uid, todayKey, dispatch]);
 
   const calorieGoal = nutritionGoals?.dailyCalories || 0;
 
@@ -481,7 +494,6 @@ export default function HomeScreen() {
     );
   };
 
-  // Add 200ml water and update UI
   const addWater = async () => {
     if (!auth.currentUser) {
       Alert.alert("Login Required", "Please log in again.");
@@ -492,11 +504,7 @@ export default function HomeScreen() {
 
     try {
       setWaterUpdating(true);
-
       await changeWaterIntake(todayKey, 200);
-
-      // Firestore subscription updates the displayed amount.
-      // This also updates the last-drink time immediately.
       setLastDrink(new Date());
     } catch (error: any) {
       console.log("Water adding error:", error);
@@ -510,7 +518,6 @@ export default function HomeScreen() {
     }
   };
 
-  // Remove 200ml water
   const removeWater = async () => {
     if (!auth.currentUser || consumedWater <= 0 || waterUpdating) {
       return;
@@ -518,7 +525,6 @@ export default function HomeScreen() {
 
     try {
       setWaterUpdating(true);
-
       await changeWaterIntake(todayKey, -200);
     } catch (error: any) {
       console.log("Water removing error:", error);
@@ -556,9 +562,7 @@ export default function HomeScreen() {
         <View style={styles.header}>
           <View>
             <Text style={styles.greeting}>{getGreeting()}</Text>
-
             <Text style={styles.userName}>{userName}</Text>
-
             <Text style={styles.headerSubtitle}>
               Let's take care of your body today.
             </Text>
@@ -661,7 +665,6 @@ export default function HomeScreen() {
                 {calorieProgress > 0 &&
                   (() => {
                     const center = RING_SIZE / 2;
-
                     const angle = -Math.PI / 2 + 2 * Math.PI * calorieProgress;
 
                     const markerX = center + RING_RADIUS * Math.cos(angle);
@@ -676,7 +679,6 @@ export default function HomeScreen() {
                           r={8}
                           fill="#FFFFFF"
                         />
-
                         <Circle
                           cx={markerX}
                           cy={markerY}
@@ -732,7 +734,6 @@ export default function HomeScreen() {
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Quick Actions</Text>
-
             <Text style={styles.sectionSubtitle}>Explore FitLife</Text>
           </View>
         </View>
@@ -777,7 +778,6 @@ export default function HomeScreen() {
 
                   <View>
                     <Text style={styles.actionTitle}>{item.title}</Text>
-
                     <Text style={styles.actionSubtitle}>{item.subtitle}</Text>
                   </View>
 
@@ -805,7 +805,6 @@ export default function HomeScreen() {
 
           <View style={styles.linkRow}>
             <Droplets size={17} color="#536FE0" />
-
             <Text style={styles.linkText}>Today</Text>
           </View>
         </View>
@@ -817,7 +816,6 @@ export default function HomeScreen() {
                 <Text style={styles.waterAmount}>
                   {consumedWater.toLocaleString()}
                 </Text>
-
                 <Text style={styles.waterAmountUnit}>ml</Text>
               </View>
 
@@ -830,7 +828,6 @@ export default function HomeScreen() {
 
               <View style={styles.waterStatusRow}>
                 <Clock size={17} color="#8A8FA8" />
-
                 <Text style={styles.waterStatusText}>
                   {lastDrink
                     ? `Last drink ${formatTime(lastDrink)}`
@@ -904,7 +901,6 @@ export default function HomeScreen() {
                 <Text style={styles.weightValue}>
                   {loadingGoals ? "--" : personalDetails?.currentWeight ?? "--"}
                 </Text>
-
                 <Text style={styles.weightUnit}>kg</Text>
               </View>
             </View>
@@ -915,20 +911,16 @@ export default function HomeScreen() {
               <View style={[styles.measurementStat, styles.statStart]}>
                 <Text style={styles.statValue}>
                   {personalDetails?.height ? personalDetails.height : "--"}
-
                   <Text style={styles.statUnit}> cm</Text>
                 </Text>
-
                 <Text style={styles.statLabel}>Height</Text>
               </View>
 
               <View style={[styles.measurementStat, styles.statMiddle]}>
                 <Text style={styles.statValue}>
                   {bmi !== null ? bmi : "--"}
-
                   <Text style={styles.statUnit}> BMI</Text>
                 </Text>
-
                 <Text style={[styles.statLabel, { color: bmiCategoryColor }]}>
                   {bmiCategory || "BMI"}
                 </Text>
@@ -938,7 +930,6 @@ export default function HomeScreen() {
                 <Text style={styles.statValue}>
                   {bodyFat !== null ? `${bodyFat}%` : "--"}
                 </Text>
-
                 <Text style={styles.statLabel}>Body fat (est.)</Text>
               </View>
             </View>
