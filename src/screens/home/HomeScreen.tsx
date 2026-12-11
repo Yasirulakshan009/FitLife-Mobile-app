@@ -391,12 +391,12 @@ export default function HomeScreen() {
   };
 
   const addWater = () => {
-    setConsumedWater((previous) => previous + 100);
+    setConsumedWater((previous) => previous + 200);
     setLastDrink(new Date());
   };
 
   const removeWater = () => {
-    setConsumedWater((previous) => Math.max(previous - 100, 0));
+    setConsumedWater((previous) => Math.max(previous - 200, 0));
   };
 
   return (

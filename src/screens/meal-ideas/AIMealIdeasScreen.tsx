@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -10,86 +10,110 @@ import {
   Modal,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import {
   ArrowLeft,
-  Sparkles,
   Flame,
-  Beef,
-  Wheat,
-  Droplets,
   Clock,
-  Target,
+  Sparkles,
 } from "lucide-react-native";
-import { doc, onSnapshot } from "firebase/firestore";
 
 import { Colors } from "../../theme/colors";
 import { Spacing } from "../../theme/spacing";
 import GlassCard from "../../components/cards/GlassCard";
-import { auth, db } from "../../services/firebase/firebaseConfig";
 
 type Props = {
   visible: boolean;
   onClose: () => void;
 };
 
-type NutritionGoals = {
-  dailyCalories: number;
+type Meal = {
+  id: string;
+  name: string;
+  category: string;
+  calories: number;
   protein: number;
   carbs: number;
   fat: number;
+  time: string;
+  ingredients: string[];
+  reason: string;
 };
 
-const categories = ["All", "Breakfast", "Lunch", "Dinner", "Snacks"];
+const categories = [
+  "All",
+  "Breakfast",
+  "Lunch",
+  "Dinner",
+  "Snacks",
+];
 
-const meals = [
+const meals: Meal[] = [
   {
     id: "1",
-    name: "Sri Lankan Rice & Fish",
-    category: "Lunch",
-    type: "SRI LANKAN MEAL",
-    emoji: "🍛",
-    calories: 650,
-    protein: 35,
-    carbs: 85,
-    fat: 18,
-    time: "Lunch",
-    description:
-      "Rice served with grilled fish, dhal and a selection of fresh vegetables.",
-    reason:
-      "A balanced meal providing protein and energy to support your daily nutrition goals.",
-  },
-  {
-    id: "2",
     name: "Egg & Avocado Toast",
     category: "Breakfast",
-    type: "INTERNATIONAL MEAL",
-    emoji: "🍳",
     calories: 420,
     protein: 24,
     carbs: 38,
     fat: 19,
     time: "Breakfast",
-    description:
-      "Whole-grain toast topped with eggs and fresh avocado.",
+    ingredients: [
+      "Whole-grain bread",
+      "Eggs",
+      "Fresh avocado",
+    ],
     reason:
-      "A protein-rich breakfast with healthy fats to help start your day.",
+      "Provides protein and healthy fats to support your daily nutrition and keep you satisfied throughout the morning.",
+  },
+  {
+    id: "2",
+    name: "Sri Lankan Rice & Fish",
+    category: "Lunch",
+    calories: 650,
+    protein: 35,
+    carbs: 85,
+    fat: 18,
+    time: "Lunch",
+    ingredients: [
+      "Cooked rice",
+      "Fish",
+      "Dhal",
+      "Fresh vegetables",
+    ],
+    reason:
+      "A balanced combination of carbohydrates and protein that provides energy and supports muscle recovery.",
   },
   {
     id: "3",
     name: "Chicken & Vegetable Bowl",
     category: "Dinner",
-    type: "INTERNATIONAL MEAL",
-    emoji: "🥗",
     calories: 520,
     protein: 42,
     carbs: 48,
     fat: 14,
     time: "Dinner",
-    description:
-      "Grilled chicken served with vegetables and brown rice.",
+    ingredients: [
+      "Grilled chicken",
+      "Cooked rice",
+      "Mixed vegetables",
+    ],
     reason:
-      "A protein-rich meal that can contribute to your daily protein intake.",
+      "Contains a good amount of protein to help support muscle maintenance and recovery.",
+  },
+  {
+    id: "4",
+    name: "Fresh Fruit Snack",
+    category: "Snacks",
+    calories: 180,
+    protein: 3,
+    carbs: 38,
+    fat: 2,
+    time: "Anytime",
+    ingredients: [
+      "Fresh seasonal fruits",
+    ],
+    reason:
+      "A light snack that provides energy and adds variety to your daily food choices.",
   },
 ];
 
@@ -97,75 +121,23 @@ export default function AIMealIdeasScreen({
   visible,
   onClose,
 }: Props) {
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [goals, setGoals] = useState<NutritionGoals | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] =
+    useState("All");
 
-  useEffect(() => {
-    if (!visible) return;
-
-    const user = auth.currentUser;
-
-    if (!user) {
-      setLoading(false);
-      return;
+  const filteredMeals = useMemo(() => {
+    if (selectedCategory === "All") {
+      return meals;
     }
 
-    const unsubscribe = onSnapshot(
-      doc(db, "users", user.uid),
-      (snapshot) => {
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-          const nutrition = data.nutritionGoals;
-
-          if (nutrition) {
-            setGoals({
-              dailyCalories: Number(nutrition.dailyCalories) || 0,
-              protein: Number(nutrition.protein) || 0,
-              carbs: Number(nutrition.carbs) || 0,
-              fat: Number(nutrition.fat) || 0,
-            });
-          } else {
-            setGoals(null);
-          }
-        } else {
-          setGoals(null);
-        }
-
-        setLoading(false);
-      },
-      (error) => {
-        console.log("Meal ideas goals error:", error);
-        setLoading(false);
-      }
+    return meals.filter(
+      (meal) => meal.category === selectedCategory
     );
+  }, [selectedCategory]);
 
-    return unsubscribe;
-  }, [visible]);
-
-  const filteredMeals =
-    selectedCategory === "All"
-      ? meals
-      : meals.filter((meal) => meal.category === selectedCategory);
-
-  const renderGoal = (
-    label: string,
-    value: number | undefined,
-    unit: string,
-    Icon: React.ComponentType<any>
-  ) => (
-    <View style={styles.goalItem}>
-      <View style={styles.goalIcon}>
-        <Icon size={18} color={Colors.light.primary} strokeWidth={2} />
-      </View>
-
-      <Text style={styles.goalLabel}>{label}</Text>
-
-      <Text style={styles.goalValue}>
-        {loading ? "..." : value ? `${Math.round(value)}${unit}` : "--"}
-      </Text>
-    </View>
-  );
+  const handleClose = () => {
+    setSelectedCategory("All");
+    onClose();
+  };
 
   return (
     <Modal
@@ -173,131 +145,66 @@ export default function AIMealIdeasScreen({
       transparent
       animationType="slide"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <View style={styles.modalRoot}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
+        <Pressable
+          style={styles.backdrop}
+          onPress={handleClose}
+        />
 
-        <SafeAreaView style={styles.modalSurface} edges={["top"]}>
+        <SafeAreaView
+          style={styles.modalSurface}
+          edges={["top"]}
+        >
           <StatusBar barStyle="dark-content" />
 
           <View style={styles.fixedHeader}>
             <Pressable
-              onPress={onClose}
+              onPress={handleClose}
               style={({ pressed }) => [
                 styles.backButton,
                 pressed && styles.pressed,
               ]}
             >
-              <ArrowLeft size={20} color={Colors.light.primary} />
-              <Text style={styles.backButtonText}>Back</Text>
+              <ArrowLeft
+                size={20}
+                color={Colors.light.primary}
+              />
+
+              <Text style={styles.backButtonText}>
+                Back
+              </Text>
             </Pressable>
+
+            <Text style={styles.pageTitle}>
+              AI Meal Ideas
+            </Text>
           </View>
 
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            <View style={styles.header}>
-              <View style={styles.headerText}>
-                <Text style={styles.eyebrow}>SMART NUTRITION</Text>
-
-                <Text style={styles.title}>AI Meal Ideas</Text>
-
-                <Text style={styles.subtitle}>
-                  Discover meal ideas that match your nutrition goals.
-                </Text>
-              </View>
-
-              <LinearGradient
-                colors={["#5968DC", "#8879DD"]}
-                style={styles.headerIcon}
-              >
-                <Sparkles size={27} color="#FFFFFF" />
-              </LinearGradient>
-            </View>
-
-            <LinearGradient
-              colors={["#4A55D6", "#6879E9"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.goalCard}
-            >
-              <View style={styles.goalCardHeading}>
-                <View style={styles.goalHeadingLeft}>
-                  <View style={styles.targetIcon}>
-                    <Target size={19} color="#FFFFFF" />
-                  </View>
-
-                  <View>
-                    <Text style={styles.goalCardTitle}>
-                      Your Nutrition Goals
-                    </Text>
-
-                    <Text style={styles.goalCardSubtitle}>
-                      Your daily nutrition targets
-                    </Text>
-                  </View>
-                </View>
-
-                <Sparkles size={20} color="#FFFFFF" />
-              </View>
-
-              <View style={styles.calorieGoal}>
-                <Flame size={22} color="#FFE2A5" />
-
-                <Text style={styles.calorieGoalValue}>
-                  {loading
-                    ? "..."
-                    : goals?.dailyCalories
-                    ? goals.dailyCalories.toLocaleString()
-                    : "--"}
-                </Text>
-
-                <Text style={styles.calorieGoalUnit}>kcal / day</Text>
-              </View>
-
-              <View style={styles.goalDivider} />
-
-              <View style={styles.goalGrid}>
-                {renderGoal("Protein", goals?.protein, "g", Beef)}
-                {renderGoal("Carbs", goals?.carbs, "g", Wheat)}
-                {renderGoal("Fat", goals?.fat, "g", Droplets)}
-              </View>
-            </LinearGradient>
-
-            <View style={styles.introSection}>
-              <View style={styles.introText}>
-                <Text style={styles.sectionTitle}>
-                  Find Your Next Meal
-                </Text>
-
-                <Text style={styles.sectionSubtitle}>
-                  Sri Lankan and international meal ideas
-                </Text>
-              </View>
-
-              <View style={styles.ideaBadge}>
-                <Sparkles size={13} color={Colors.light.primary} />
-                <Text style={styles.ideaBadgeText}>MEAL IDEAS</Text>
-              </View>
-            </View>
-
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.categoryList}
             >
               {categories.map((category) => {
-                const active = selectedCategory === category;
+                const active =
+                  selectedCategory === category;
 
                 return (
                   <Pressable
                     key={category}
-                    onPress={() => setSelectedCategory(category)}
-                    style={[
+                    onPress={() =>
+                      setSelectedCategory(category)
+                    }
+                    style={({ pressed }) => [
                       styles.categoryChip,
                       active && styles.categoryChipActive,
+                      pressed && styles.chipPressed,
                     ]}
                   >
                     <Text
@@ -313,65 +220,127 @@ export default function AIMealIdeasScreen({
               })}
             </ScrollView>
 
+            <View style={styles.resultHeader}>
+              <Text style={styles.resultTitle}>
+                {selectedCategory === "All"
+                  ? "Suggested Meals"
+                  : selectedCategory}
+              </Text>
+
+              <Text style={styles.resultCount}>
+                {filteredMeals.length} meals
+              </Text>
+            </View>
+
             <View style={styles.mealList}>
               {filteredMeals.map((meal) => (
-                <GlassCard key={meal.id} style={styles.mealCard}>
-                  <View style={styles.mealTopRow}>
-                    <View style={styles.mealImage}>
-                      <Text style={styles.mealEmoji}>{meal.emoji}</Text>
-                    </View>
-
-                    <View style={styles.mealMainInfo}>
-                      <Text style={styles.mealType}>{meal.type}</Text>
-
-                      <Text style={styles.mealName}>{meal.name}</Text>
+                <GlassCard
+                  key={meal.id}
+                  style={styles.mealCard}
+                >
+                  <View style={styles.mealHeader}>
+                    <View style={styles.mealHeadingInfo}>
+                      <Text style={styles.mealName}>
+                        {meal.name}
+                      </Text>
 
                       <View style={styles.mealTimeRow}>
-                        <Clock size={14} color={Colors.light.textSecondary} />
-                        <Text style={styles.mealTime}>{meal.time}</Text>
+                        <Clock
+                          size={13}
+                          color="#858BA0"
+                        />
+
+                        <Text style={styles.mealTime}>
+                          {meal.time}
+                        </Text>
                       </View>
                     </View>
 
-                    <View style={styles.caloriePill}>
-                      <Flame size={14} color={Colors.light.primary} />
-                      <Text style={styles.caloriePillText}>
+                    <View style={styles.calorieBadge}>
+                      <Flame
+                        size={15}
+                        color={Colors.light.primary}
+                      />
+
+                      <Text style={styles.calorieValue}>
                         {meal.calories}
+                      </Text>
+
+                      <Text style={styles.calorieUnit}>
+                        kcal
                       </Text>
                     </View>
                   </View>
 
-                  <Text style={styles.mealDescription}>
-                    {meal.description}
-                  </Text>
-
-                  <View style={styles.macroRow}>
-                    <View style={styles.macroTag}>
-                      <Beef size={15} color="#D8799C" />
-                      <Text style={styles.macroTagText}>
-                        {meal.protein}g Protein
+                  <View style={styles.nutritionRow}>
+                    <View style={styles.nutritionItem}>
+                      <Text style={styles.nutritionValue}>
+                        {meal.protein}g
+                      </Text>
+                      <Text style={styles.nutritionLabel}>
+                        Protein
                       </Text>
                     </View>
 
-                    <View style={styles.macroTag}>
-                      <Wheat size={15} color="#B28B42" />
-                      <Text style={styles.macroTagText}>
-                        {meal.carbs}g Carbs
+                    <View style={styles.nutritionDivider} />
+
+                    <View style={styles.nutritionItem}>
+                      <Text style={styles.nutritionValue}>
+                        {meal.carbs}g
+                      </Text>
+                      <Text style={styles.nutritionLabel}>
+                        Carbs
                       </Text>
                     </View>
 
-                    <View style={styles.macroTag}>
-                      <Droplets size={15} color="#6685D5" />
-                      <Text style={styles.macroTagText}>
-                        {meal.fat}g Fat
+                    <View style={styles.nutritionDivider} />
+
+                    <View style={styles.nutritionItem}>
+                      <Text style={styles.nutritionValue}>
+                        {meal.fat}g
                       </Text>
+                      <Text style={styles.nutritionLabel}>
+                        Fat
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.ingredientsSection}>
+                    <Text style={styles.detailsHeading}>
+                      Ingredients
+                    </Text>
+
+                    <View style={styles.ingredientList}>
+                      {meal.ingredients.map(
+                        (ingredient, index) => (
+                          <View
+                            key={`${meal.id}-${index}`}
+                            style={styles.ingredientItem}
+                          >
+                            <View
+                              style={styles.ingredientDot}
+                            />
+
+                            <Text style={styles.ingredientText}>
+                              {ingredient}
+                            </Text>
+                          </View>
+                        )
+                      )}
                     </View>
                   </View>
 
                   <View style={styles.reasonBox}>
-                    <Sparkles
-                      size={16}
-                      color={Colors.light.primary}
-                    />
+                    <View style={styles.reasonHeader}>
+                      <Sparkles
+                        size={15}
+                        color={Colors.light.primary}
+                      />
+
+                      <Text style={styles.reasonTitle}>
+                        Why this meal?
+                      </Text>
+                    </View>
 
                     <Text style={styles.reasonText}>
                       {meal.reason}
@@ -383,21 +352,11 @@ export default function AIMealIdeasScreen({
 
             {filteredMeals.length === 0 && (
               <View style={styles.emptyState}>
-                <Text style={styles.emptyTitle}>No meal ideas found</Text>
-                <Text style={styles.emptySubtitle}>
-                  Try selecting another category.
+                <Text style={styles.emptyTitle}>
+                  No meal ideas found
                 </Text>
               </View>
             )}
-
-            <View style={styles.footerNote}>
-              <Sparkles size={16} color={Colors.light.primary} />
-
-              <Text style={styles.footerText}>
-                Nutrition values are estimates and may vary depending on
-                ingredients and portion sizes.
-              </Text>
-            </View>
           </ScrollView>
         </SafeAreaView>
       </View>
@@ -431,19 +390,20 @@ const styles = StyleSheet.create({
   fixedHeader: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
-    paddingBottom: 5,
+    paddingBottom: 15,
     backgroundColor: Colors.light.background,
-    zIndex: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7F0",
   },
 
   backButton: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
-    gap: 8,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderRadius: 13,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: Colors.light.glassBorder,
@@ -451,217 +411,32 @@ const styles = StyleSheet.create({
 
   backButtonText: {
     color: Colors.light.primary,
-    fontSize: 15,
+    fontSize: 14,
+    fontFamily: "Outfit_600SemiBold",
+  },
+
+  pageTitle: {
+    color: "#20233A",
+    fontSize: 25,
     fontFamily: "Outfit_700Bold",
+    marginTop: 14,
   },
 
   scrollContent: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-    paddingBottom: 45,
-  },
-
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 23,
-  },
-
-  headerText: {
-    flex: 1,
-    paddingRight: 12,
-  },
-
-  eyebrow: {
-    color: Colors.light.primary,
-    fontSize: 11,
-    letterSpacing: 1.5,
-    fontFamily: "Outfit_700Bold",
-    marginBottom: 6,
-  },
-
-  title: {
-    color: "#20233A",
-    fontSize: 31,
-    fontFamily: "Outfit_700Bold",
-  },
-
-  subtitle: {
-    color: "#626982",
-    fontSize: 14,
-    fontFamily: "Outfit_400Regular",
-    marginTop: 5,
-    lineHeight: 21,
-  },
-
-  headerIcon: {
-    width: 55,
-    height: 55,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#5968DC",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.2,
-    shadowRadius: 9,
-    elevation: 4,
-  },
-
-  goalCard: {
-    borderRadius: 23,
-    padding: 20,
-    shadowColor: "#5967D7",
-    shadowOffset: { width: 0, height: 7 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 5,
-  },
-
-  goalCardHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-
-  goalHeadingLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 11,
-  },
-
-  targetIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.18)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  goalCardTitle: {
-    color: "#FFFFFF",
-    fontSize: 17,
-    fontFamily: "Outfit_700Bold",
-  },
-
-  goalCardSubtitle: {
-    color: "rgba(255,255,255,0.82)",
-    fontSize: 12,
-    fontFamily: "Outfit_400Regular",
-    marginTop: 3,
-  },
-
-  calorieGoal: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 20,
-    gap: 8,
-  },
-
-  calorieGoalValue: {
-    color: "#FFFFFF",
-    fontSize: 36,
-    fontFamily: "Outfit_700Bold",
-  },
-
-  calorieGoalUnit: {
-    color: "rgba(255,255,255,0.85)",
-    fontSize: 14,
-    fontFamily: "Outfit_500Medium",
-  },
-
-  goalDivider: {
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.25)",
-    marginVertical: 17,
-  },
-
-  goalGrid: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-
-  goalItem: {
-    flex: 1,
-    alignItems: "flex-start",
-  },
-
-  goalIcon: {
-    width: 33,
-    height: 33,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.17)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 7,
-  },
-
-  goalLabel: {
-    color: "rgba(255,255,255,0.85)",
-    fontSize: 12,
-    fontFamily: "Outfit_500Medium",
-  },
-
-  goalValue: {
-    color: "#FFFFFF",
-    fontSize: 19,
-    fontFamily: "Outfit_700Bold",
-    marginTop: 3,
-  },
-
-  introSection: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 29,
-    marginBottom: 17,
-  },
-
-  introText: {
-    flex: 1,
-    paddingRight: 5,
-  },
-
-  sectionTitle: {
-    color: "#20233A",
-    fontSize: 21,
-    fontFamily: "Outfit_700Bold",
-  },
-
-  sectionSubtitle: {
-    color: "#626982",
-    fontSize: 13,
-    fontFamily: "Outfit_400Regular",
-    marginTop: 5,
-  },
-
-  ideaBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#EFEDFF",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 11,
-  },
-
-  ideaBadgeText: {
-    color: Colors.light.primary,
-    fontSize: 10,
-    letterSpacing: 0.5,
-    fontFamily: "Outfit_700Bold",
+    paddingTop: 20,
+    paddingBottom: 35,
   },
 
   categoryList: {
-    gap: 10,
-    paddingBottom: 19,
+    gap: 9,
+    paddingBottom: 24,
   },
 
   categoryChip: {
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 14,
+    paddingHorizontal: 17,
+    paddingVertical: 10,
+    borderRadius: 13,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#FFFFFF",
@@ -671,15 +446,15 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.primary,
     borderColor: Colors.light.primary,
     shadowColor: Colors.light.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 5,
     elevation: 3,
   },
 
   categoryText: {
     color: "#555D78",
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "Outfit_600SemiBold",
   },
 
@@ -687,164 +462,198 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
 
+  chipPressed: {
+    opacity: 0.8,
+  },
+
+  resultHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+
+  resultTitle: {
+    color: "#252A43",
+    fontSize: 18,
+    fontFamily: "Outfit_700Bold",
+  },
+
+  resultCount: {
+    color: "#858BA0",
+    fontSize: 13,
+    fontFamily: "Outfit_500Medium",
+  },
+
   mealList: {
-    gap: 16,
+    gap: 15,
   },
 
   mealCard: {
-    borderRadius: 21,
+    borderRadius: 20,
+    padding: 17,
   },
 
-  mealTopRow: {
+  mealHeader: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
   },
 
-  mealImage: {
-    width: 75,
-    height: 75,
-    borderRadius: 17,
-    backgroundColor: "#EEF0FF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  mealEmoji: {
-    fontSize: 38,
-  },
-
-  mealMainInfo: {
+  mealHeadingInfo: {
     flex: 1,
-    marginLeft: 13,
-    paddingRight: 5,
-  },
-
-  mealType: {
-    color: Colors.light.primary,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    fontFamily: "Outfit_700Bold",
-    marginBottom: 5,
+    paddingRight: 10,
   },
 
   mealName: {
     color: "#20233A",
-    fontSize: 17,
+    fontSize: 19,
+    lineHeight: 25,
     fontFamily: "Outfit_700Bold",
-    lineHeight: 22,
   },
 
   mealTimeRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginTop: 6,
+    marginTop: 7,
   },
 
   mealTime: {
-    color: "#626982",
+    color: "#858BA0",
+    fontSize: 12,
+    fontFamily: "Outfit_500Medium",
+  },
+
+  calorieBadge: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EEF0FF",
+    minWidth: 72,
+    paddingHorizontal: 9,
+    paddingVertical: 9,
+    borderRadius: 13,
+  },
+
+  calorieValue: {
+    color: Colors.light.primary,
+    fontSize: 17,
+    fontFamily: "Outfit_700Bold",
+    marginTop: 2,
+  },
+
+  calorieUnit: {
+    color: "#737A92",
+    fontSize: 10,
+    fontFamily: "Outfit_500Medium",
+  },
+
+  nutritionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F4F5FA",
+    borderRadius: 13,
+    paddingVertical: 13,
+    marginTop: 17,
+  },
+
+  nutritionItem: {
+    flex: 1,
+    alignItems: "center",
+  },
+
+  nutritionValue: {
+    color: "#343A55",
+    fontSize: 18,
+    fontFamily: "Outfit_700Bold",
+  },
+
+  nutritionLabel: {
+    color: "#858BA0",
+    fontSize: 12,
+    fontFamily: "Outfit_500Medium",
+    marginTop: 3,
+  },
+
+  nutritionDivider: {
+    width: 1,
+    height: 32,
+    backgroundColor: "#DFE1EB",
+  },
+
+  ingredientsSection: {
+    marginTop: 17,
+    paddingTop: 15,
+    borderTopWidth: 1,
+    borderTopColor: "#E9EAF2",
+  },
+
+  detailsHeading: {
+    color: "#303650",
+    fontSize: 14,
+    fontFamily: "Outfit_700Bold",
+    marginBottom: 11,
+  },
+
+  ingredientList: {
+    gap: 9,
+  },
+
+  ingredientItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+
+  ingredientDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.light.primary,
+  },
+
+  ingredientText: {
+    color: "#555D78",
     fontSize: 13,
     fontFamily: "Outfit_500Medium",
   },
 
-  caloriePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: "#EEF0FF",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 11,
-    alignSelf: "flex-start",
+  reasonBox: {
+    backgroundColor: "#F0F1FF",
+    borderRadius: 13,
+    padding: 14,
+    marginTop: 17,
   },
 
-  caloriePillText: {
-    color: Colors.light.primary,
+  reasonHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 7,
+  },
+
+  reasonTitle: {
+    color: "#454B80",
     fontSize: 14,
     fontFamily: "Outfit_700Bold",
   },
 
-  mealDescription: {
-    color: "#555D78",
-    fontSize: 14,
-    lineHeight: 21,
-    fontFamily: "Outfit_400Regular",
-    marginTop: 16,
-  },
-
-  macroRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 15,
-  },
-
-  macroTag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#F1F2F8",
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    borderRadius: 10,
-  },
-
-  macroTagText: {
-    color: "#414862",
-    fontSize: 12,
-    fontFamily: "Outfit_600SemiBold",
-  },
-
-  reasonBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: "#F0F1FF",
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 15,
-  },
-
   reasonText: {
-    flex: 1,
-    color: "#414862",
+    color: "#555D78",
     fontSize: 13,
-    lineHeight: 19,
-    fontFamily: "Outfit_500Medium",
+    lineHeight: 20,
+    fontFamily: "Outfit_400Regular",
   },
 
   emptyState: {
     alignItems: "center",
-    paddingVertical: 35,
+    paddingVertical: 40,
   },
 
   emptyTitle: {
     color: "#20233A",
     fontSize: 17,
     fontFamily: "Outfit_700Bold",
-  },
-
-  emptySubtitle: {
-    color: "#626982",
-    fontSize: 14,
-    fontFamily: "Outfit_400Regular",
-    marginTop: 6,
-  },
-
-  footerNote: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 9,
-    marginTop: 23,
-    paddingHorizontal: 4,
-  },
-
-  footerText: {
-    flex: 1,
-    color: "#626982",
-    fontSize: 12,
-    lineHeight: 18,
-    fontFamily: "Outfit_400Regular",
   },
 
   pressed: {

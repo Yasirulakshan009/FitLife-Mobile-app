@@ -1,3 +1,4 @@
+
 import { Asset } from "expo-asset";
 
 const images = [
@@ -26,9 +27,15 @@ const images = [
   require("../assets/images/nutrition/daily-goal.webp"),
   require("../assets/images/nutrition/eaten.webp"),
 
+  require("../assets/images/nutrition/protein.webp"),
+  require("../assets/images/nutrition/carbs.webp"),
+  require("../assets/images/nutrition/fat.webp"),
+  require("../assets/images/nutrition/calories.webp"),
+
   require("../assets/images/welcome-bg.jpg"),
 
   require("../assets/images/food-scanner-ai.jpg"),
+
   require("../assets/images/scanner-tips/top-view.webp"),
   require("../assets/images/scanner-tips/good-lighting.webp"),
   require("../assets/images/scanner-tips/food-separation.webp"),
