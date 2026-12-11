@@ -1,3 +1,4 @@
+
 import { FoodNutrition } from "../firebase/foodService";
 
 const API_URL =
@@ -30,6 +31,36 @@ type GeminiResponse = {
     sodium: number | null;
     potassium: number | null;
     estimated: boolean;
+  };
+  message?: string;
+};
+
+export type MealRecommendation = {
+  name: string;
+  category: "Breakfast" | "Lunch" | "Dinner" | "Snacks";
+  time: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  ingredients: string[];
+  reason: string;
+};
+
+export type MealRecommendationRequest = {
+  dailyCalories: number;
+  dailyProtein: number;
+  consumedCalories: number;
+  consumedProtein: number;
+};
+
+type MealRecommendationResponse = {
+  success: boolean;
+  data?: {
+    remainingCalories: number;
+    remainingProtein: number;
+    meals: MealRecommendation[];
+    message?: string;
   };
   message?: string;
 };
@@ -80,4 +111,26 @@ export const estimateFoodNutrition = async (
     source: "ai",
     estimated: data.estimated,
   };
+};
+
+export const getMealRecommendations = async (
+  nutrition: MealRecommendationRequest
+): Promise<MealRecommendationResponse["data"]> => {
+  const response = await fetch(`${API_URL}/meal-recommendations`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(nutrition),
+  });
+
+  const result: MealRecommendationResponse = await response.json();
+
+  if (!response.ok || !result.success || !result.data) {
+    throw new Error(
+      result.message || "Unable to generate meal recommendations."
+    );
+  }
+
+  return result.data;
 };

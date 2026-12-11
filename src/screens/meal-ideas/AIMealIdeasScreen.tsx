@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Pressable,
   StatusBar,
   Modal,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -15,28 +16,37 @@ import {
   Flame,
   Clock,
   Sparkles,
+  RefreshCw,
 } from "lucide-react-native";
+import { doc, onSnapshot } from "firebase/firestore";
 
 import { Colors } from "../../theme/colors";
 import { Spacing } from "../../theme/spacing";
 import GlassCard from "../../components/cards/GlassCard";
+
+import { auth, db } from "../../services/firebase/firebaseConfig";
+import {
+  subscribeToDailyNutrition,
+  DailyNutritionTotals,
+} from "../../services/firebase/dailyNutritionService";
+
+import {
+  getMealRecommendations,
+  MealRecommendation,
+} from "../../services/ai/geminiService";
 
 type Props = {
   visible: boolean;
   onClose: () => void;
 };
 
-type Meal = {
+type Meal = MealRecommendation & {
   id: string;
-  name: string;
-  category: string;
-  calories: number;
+};
+
+type NutritionGoals = {
+  dailyCalories: number;
   protein: number;
-  carbs: number;
-  fat: number;
-  time: string;
-  ingredients: string[];
-  reason: string;
 };
 
 const categories = [
@@ -47,82 +57,34 @@ const categories = [
   "Snacks",
 ];
 
-const meals: Meal[] = [
-  {
-    id: "1",
-    name: "Egg & Avocado Toast",
-    category: "Breakfast",
-    calories: 420,
-    protein: 24,
-    carbs: 38,
-    fat: 19,
-    time: "Breakfast",
-    ingredients: [
-      "Whole-grain bread",
-      "Eggs",
-      "Fresh avocado",
-    ],
-    reason:
-      "Provides protein and healthy fats to support your daily nutrition and keep you satisfied throughout the morning.",
-  },
-  {
-    id: "2",
-    name: "Sri Lankan Rice & Fish",
-    category: "Lunch",
-    calories: 650,
-    protein: 35,
-    carbs: 85,
-    fat: 18,
-    time: "Lunch",
-    ingredients: [
-      "Cooked rice",
-      "Fish",
-      "Dhal",
-      "Fresh vegetables",
-    ],
-    reason:
-      "A balanced combination of carbohydrates and protein that provides energy and supports muscle recovery.",
-  },
-  {
-    id: "3",
-    name: "Chicken & Vegetable Bowl",
-    category: "Dinner",
-    calories: 520,
-    protein: 42,
-    carbs: 48,
-    fat: 14,
-    time: "Dinner",
-    ingredients: [
-      "Grilled chicken",
-      "Cooked rice",
-      "Mixed vegetables",
-    ],
-    reason:
-      "Contains a good amount of protein to help support muscle maintenance and recovery.",
-  },
-  {
-    id: "4",
-    name: "Fresh Fruit Snack",
-    category: "Snacks",
-    calories: 180,
-    protein: 3,
-    carbs: 38,
-    fat: 2,
-    time: "Anytime",
-    ingredients: [
-      "Fresh seasonal fruits",
-    ],
-    reason:
-      "A light snack that provides energy and adds variety to your daily food choices.",
-  },
-];
+const getDateKey = () => {
+  const date = new Date();
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
 
 export default function AIMealIdeasScreen({
   visible,
   onClose,
 }: Props) {
-  const [selectedCategory, setSelectedCategory] =
-    useState("All");
+  const [selectedCategory, setSelectedCategory] = useState("All");
+
+  const [nutritionGoals, setNutritionGoals] =
+    useState<NutritionGoals | null>(null);
+
+  const [dailyTotals, setDailyTotals] =
+    useState<DailyNutritionTotals | null>(null);
+
+  const [meals, setMeals] = useState<Meal[]>([]);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [remainingCalories, setRemainingCalories] = useState(0);
+  const [remainingProtein, setRemainingProtein] = useState(0);
 
   const filteredMeals = useMemo(() => {
     if (selectedCategory === "All") {
@@ -132,11 +94,139 @@ export default function AIMealIdeasScreen({
     return meals.filter(
       (meal) => meal.category === selectedCategory
     );
-  }, [selectedCategory]);
+  }, [selectedCategory, meals]);
+
+  // Subscribe to the user's nutrition goals.
+  useEffect(() => {
+    if (!visible) return;
+
+    const user = auth.currentUser;
+
+    if (!user) {
+      setError("Please sign in to get meal recommendations.");
+      return;
+    }
+
+    const userRef = doc(db, "users", user.uid);
+
+    const unsubscribe = onSnapshot(
+      userRef,
+      (snapshot) => {
+        if (!snapshot.exists()) {
+          setError("Complete your personal setup first.");
+          return;
+        }
+
+        const data = snapshot.data();
+        const goals = data.nutritionGoals;
+
+        const dailyCalories = Number(goals?.dailyCalories);
+        const protein = Number(goals?.protein);
+
+        if (
+          !Number.isFinite(dailyCalories) ||
+          !Number.isFinite(protein) ||
+          dailyCalories <= 0 ||
+          protein <= 0
+        ) {
+          setError("Your nutrition goals are not available.");
+          return;
+        }
+
+        setNutritionGoals({
+          dailyCalories,
+          protein,
+        });
+
+        setError("");
+      },
+      () => {
+        setError("Unable to load your nutrition goals.");
+      }
+    );
+
+    return unsubscribe;
+  }, [visible]);
+
+  // Subscribe to today's logged food and nutrition totals.
+  useEffect(() => {
+    if (!visible || !auth.currentUser) return;
+
+    const unsubscribe = subscribeToDailyNutrition(
+      getDateKey(),
+      (totals) => {
+        setDailyTotals(totals);
+      },
+      () => {
+        setError("Unable to load today's food records.");
+      }
+    );
+
+    return unsubscribe;
+  }, [visible]);
+
+  // Generate personalized recommendations using Gemini.
+  useEffect(() => {
+    if (!visible || !nutritionGoals || !dailyTotals) return;
+
+    let cancelled = false;
+
+    const generateRecommendations = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const result = await getMealRecommendations({
+          dailyCalories: nutritionGoals.dailyCalories,
+          dailyProtein: nutritionGoals.protein,
+          consumedCalories: dailyTotals.calories,
+          consumedProtein: dailyTotals.protein,
+        });
+
+        if (cancelled) return;
+
+        setRemainingCalories(result?.remainingCalories ?? 0);
+        setRemainingProtein(result?.remainingProtein ?? 0);
+
+        const generatedMeals: Meal[] = (result?.meals ?? []).map(
+          (meal, index) => ({
+            ...meal,
+            id: `${meal.category}-${index}`,
+          })
+        );
+
+        setMeals(generatedMeals);
+      } catch (err) {
+        if (cancelled) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to generate meal recommendations."
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    generateRecommendations();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, nutritionGoals, dailyTotals]);
 
   const handleClose = () => {
     setSelectedCategory("All");
     onClose();
+  };
+
+  const handleRetry = () => {
+    if (!nutritionGoals || !dailyTotals) return;
+
+    setDailyTotals({ ...dailyTotals });
   };
 
   return (
@@ -186,6 +276,44 @@ export default function AIMealIdeasScreen({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
+            {nutritionGoals && dailyTotals && (
+              <View style={styles.progressCard}>
+                <Text style={styles.progressTitle}>
+                  Your Daily Nutrition
+                </Text>
+
+                <View style={styles.progressRow}>
+                  <View style={styles.progressItem}>
+                    <Text style={styles.progressLabel}>
+                      Calories Left
+                    </Text>
+
+                    <Text style={styles.progressValue}>
+                      {remainingCalories} kcal
+                    </Text>
+                  </View>
+
+                  <View style={styles.progressDivider} />
+
+                  <View style={styles.progressItem}>
+                    <Text style={styles.progressLabel}>
+                      Protein Left
+                    </Text>
+
+                    <Text style={styles.progressValue}>
+                      {remainingProtein.toFixed(1)} g
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.consumedText}>
+                  Consumed today: {dailyTotals.calories} kcal
+                  {"  •  "}
+                  {dailyTotals.protein.toFixed(1)} g protein
+                </Text>
+              </View>
+            )}
+
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -232,131 +360,185 @@ export default function AIMealIdeasScreen({
               </Text>
             </View>
 
-            <View style={styles.mealList}>
-              {filteredMeals.map((meal) => (
-                <GlassCard
-                  key={meal.id}
-                  style={styles.mealCard}
-                >
-                  <View style={styles.mealHeader}>
-                    <View style={styles.mealHeadingInfo}>
-                      <Text style={styles.mealName}>
-                        {meal.name}
-                      </Text>
+            {loading && (
+              <View style={styles.loadingState}>
+                <ActivityIndicator
+                  size="large"
+                  color={Colors.light.primary}
+                />
 
-                      <View style={styles.mealTimeRow}>
-                        <Clock
-                          size={13}
-                          color="#858BA0"
+                <Text style={styles.loadingTitle}>
+                  Creating your meal ideas...
+                </Text>
+
+                <Text style={styles.loadingText}>
+                  Gemini is analyzing your daily nutrition goals.
+                </Text>
+              </View>
+            )}
+
+            {!loading && error !== "" && (
+              <View style={styles.errorState}>
+                <Text style={styles.errorTitle}>
+                  Unable to load meal ideas
+                </Text>
+
+                <Text style={styles.errorText}>
+                  {error}
+                </Text>
+
+                <Pressable
+                  onPress={handleRetry}
+                  style={styles.retryButton}
+                >
+                  <RefreshCw
+                    size={15}
+                    color="#FFFFFF"
+                  />
+
+                  <Text style={styles.retryText}>
+                    Try Again
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
+            {!loading && !error && (
+              <View style={styles.mealList}>
+                {filteredMeals.map((meal) => (
+                  <GlassCard
+                    key={meal.id}
+                    style={styles.mealCard}
+                  >
+                    <View style={styles.mealHeader}>
+                      <View style={styles.mealHeadingInfo}>
+                        <Text style={styles.mealName}>
+                          {meal.name}
+                        </Text>
+
+                        <View style={styles.mealTimeRow}>
+                          <Clock
+                            size={13}
+                            color="#858BA0"
+                          />
+
+                          <Text style={styles.mealTime}>
+                            {meal.time}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.calorieBadge}>
+                        <Flame
+                          size={15}
+                          color={Colors.light.primary}
                         />
 
-                        <Text style={styles.mealTime}>
-                          {meal.time}
+                        <Text style={styles.calorieValue}>
+                          {meal.calories}
+                        </Text>
+
+                        <Text style={styles.calorieUnit}>
+                          kcal
                         </Text>
                       </View>
                     </View>
 
-                    <View style={styles.calorieBadge}>
-                      <Flame
-                        size={15}
-                        color={Colors.light.primary}
-                      />
+                    <View style={styles.nutritionRow}>
+                      <View style={styles.nutritionItem}>
+                        <Text style={styles.nutritionValue}>
+                          {meal.protein}g
+                        </Text>
 
-                      <Text style={styles.calorieValue}>
-                        {meal.calories}
-                      </Text>
+                        <Text style={styles.nutritionLabel}>
+                          Protein
+                        </Text>
+                      </View>
 
-                      <Text style={styles.calorieUnit}>
-                        kcal
-                      </Text>
+                      <View style={styles.nutritionDivider} />
+
+                      <View style={styles.nutritionItem}>
+                        <Text style={styles.nutritionValue}>
+                          {meal.carbs}g
+                        </Text>
+
+                        <Text style={styles.nutritionLabel}>
+                          Carbs
+                        </Text>
+                      </View>
+
+                      <View style={styles.nutritionDivider} />
+
+                      <View style={styles.nutritionItem}>
+                        <Text style={styles.nutritionValue}>
+                          {meal.fat}g
+                        </Text>
+
+                        <Text style={styles.nutritionLabel}>
+                          Fat
+                        </Text>
+                      </View>
                     </View>
-                  </View>
 
-                  <View style={styles.nutritionRow}>
-                    <View style={styles.nutritionItem}>
-                      <Text style={styles.nutritionValue}>
-                        {meal.protein}g
+                    <View style={styles.ingredientsSection}>
+                      <Text style={styles.detailsHeading}>
+                        Ingredients
                       </Text>
-                      <Text style={styles.nutritionLabel}>
-                        Protein
-                      </Text>
-                    </View>
 
-                    <View style={styles.nutritionDivider} />
-
-                    <View style={styles.nutritionItem}>
-                      <Text style={styles.nutritionValue}>
-                        {meal.carbs}g
-                      </Text>
-                      <Text style={styles.nutritionLabel}>
-                        Carbs
-                      </Text>
-                    </View>
-
-                    <View style={styles.nutritionDivider} />
-
-                    <View style={styles.nutritionItem}>
-                      <Text style={styles.nutritionValue}>
-                        {meal.fat}g
-                      </Text>
-                      <Text style={styles.nutritionLabel}>
-                        Fat
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.ingredientsSection}>
-                    <Text style={styles.detailsHeading}>
-                      Ingredients
-                    </Text>
-
-                    <View style={styles.ingredientList}>
-                      {meal.ingredients.map(
-                        (ingredient, index) => (
-                          <View
-                            key={`${meal.id}-${index}`}
-                            style={styles.ingredientItem}
-                          >
+                      <View style={styles.ingredientList}>
+                        {meal.ingredients.map(
+                          (ingredient, index) => (
                             <View
-                              style={styles.ingredientDot}
-                            />
+                              key={`${meal.id}-${index}`}
+                              style={styles.ingredientItem}
+                            >
+                              <View
+                                style={styles.ingredientDot}
+                              />
 
-                            <Text style={styles.ingredientText}>
-                              {ingredient}
-                            </Text>
-                          </View>
-                        )
-                      )}
+                              <Text style={styles.ingredientText}>
+                                {ingredient}
+                              </Text>
+                            </View>
+                          )
+                        )}
+                      </View>
                     </View>
-                  </View>
 
-                  <View style={styles.reasonBox}>
-                    <View style={styles.reasonHeader}>
-                      <Sparkles
-                        size={15}
-                        color={Colors.light.primary}
-                      />
+                    <View style={styles.reasonBox}>
+                      <View style={styles.reasonHeader}>
+                        <Sparkles
+                          size={15}
+                          color={Colors.light.primary}
+                        />
 
-                      <Text style={styles.reasonTitle}>
-                        Why this meal?
+                        <Text style={styles.reasonTitle}>
+                          Why this meal?
+                        </Text>
+                      </View>
+
+                      <Text style={styles.reasonText}>
+                        {meal.reason}
                       </Text>
                     </View>
-
-                    <Text style={styles.reasonText}>
-                      {meal.reason}
-                    </Text>
-                  </View>
-                </GlassCard>
-              ))}
-            </View>
-
-            {filteredMeals.length === 0 && (
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyTitle}>
-                  No meal ideas found
-                </Text>
+                  </GlassCard>
+                ))}
               </View>
             )}
+
+            {!loading &&
+              !error &&
+              filteredMeals.length === 0 && (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyTitle}>
+                    No meal ideas found
+                  </Text>
+
+                  <Text style={styles.emptyText}>
+                    Try another category or refresh your recommendations.
+                  </Text>
+                </View>
+              )}
           </ScrollView>
         </SafeAreaView>
       </View>
@@ -426,6 +608,58 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: 20,
     paddingBottom: 35,
+  },
+
+  progressCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 17,
+    padding: 15,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: Colors.light.glassBorder,
+  },
+
+  progressTitle: {
+    color: "#303650",
+    fontSize: 15,
+    fontFamily: "Outfit_700Bold",
+    marginBottom: 13,
+  },
+
+  progressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  progressItem: {
+    flex: 1,
+  },
+
+  progressLabel: {
+    color: "#858BA0",
+    fontSize: 12,
+    fontFamily: "Outfit_500Medium",
+  },
+
+  progressValue: {
+    color: Colors.light.primary,
+    fontSize: 20,
+    fontFamily: "Outfit_700Bold",
+    marginTop: 4,
+  },
+
+  progressDivider: {
+    width: 1,
+    height: 38,
+    backgroundColor: "#E5E7F0",
+    marginHorizontal: 15,
+  },
+
+  consumedText: {
+    color: "#858BA0",
+    fontSize: 11,
+    fontFamily: "Outfit_500Medium",
+    marginTop: 13,
   },
 
   categoryList: {
@@ -645,15 +879,81 @@ const styles = StyleSheet.create({
     fontFamily: "Outfit_400Regular",
   },
 
+  loadingState: {
+    alignItems: "center",
+    paddingVertical: 55,
+  },
+
+  loadingTitle: {
+    color: "#303650",
+    fontSize: 16,
+    fontFamily: "Outfit_700Bold",
+    marginTop: 17,
+  },
+
+  loadingText: {
+    color: "#858BA0",
+    fontSize: 12,
+    fontFamily: "Outfit_500Medium",
+    marginTop: 7,
+    textAlign: "center",
+  },
+
+  errorState: {
+    alignItems: "center",
+    paddingVertical: 40,
+    paddingHorizontal: 15,
+  },
+
+  errorTitle: {
+    color: "#303650",
+    fontSize: 16,
+    fontFamily: "Outfit_700Bold",
+  },
+
+  errorText: {
+    color: "#858BA0",
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: "center",
+    marginTop: 9,
+  },
+
+  retryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Colors.light.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 12,
+    marginTop: 18,
+  },
+
+  retryText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontFamily: "Outfit_600SemiBold",
+  },
+
   emptyState: {
     alignItems: "center",
     paddingVertical: 40,
+    paddingHorizontal: 15,
   },
 
   emptyTitle: {
     color: "#20233A",
     fontSize: 17,
     fontFamily: "Outfit_700Bold",
+  },
+
+  emptyText: {
+    color: "#858BA0",
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: 8,
+    lineHeight: 20,
   },
 
   pressed: {
