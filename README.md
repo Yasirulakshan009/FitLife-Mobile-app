@@ -306,7 +306,6 @@ React Redux provides access to the global state throughout the application.
 
 ## 📸 Application Screenshots
 
-Screenshots will be added to the following directory:
 
 ```text
 docs/

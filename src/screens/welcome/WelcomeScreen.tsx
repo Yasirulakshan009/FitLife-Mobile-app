@@ -56,17 +56,6 @@ export default function WelcomeScreen() {
                 title="Get Started"
                 onPress={() => navigation.navigate("Register")}
               />
-
-              <GlassButton
-                title="Explore App"
-                variant="glass"
-                onPress={() =>
-                  navigation.reset({
-                    index: 0,
-                    routes: [{ name: "Main" }],
-                  })
-                }
-              />
             </View>
 
             <Pressable onPress={() => navigation.navigate("Login")}>

@@ -120,7 +120,7 @@ const quickActions: QuickAction[] = [
     image: require("../../assets/images/actions/food-diary.webp"),
   },
   {
-    title: "3D Body Avatar",
+    title: "3D Body",
     subtitle: "Find your body progress History",
     color: "#6A62D6",
     secondColor: "#3D3A9E",
@@ -754,7 +754,7 @@ export default function HomeScreen() {
                     openCurrentMeal: true,
                     requestId: Date.now(),
                   });
-                } else if (item.title === "3D Body Avatar") {
+                } else if (item.title === "3D Body") {
                   navigation.navigate("Body", {
                     openHistory: true,
                     requestId: Date.now(),
@@ -1228,6 +1228,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
+    alignItems: "stretch",
     rowGap: 50,
     marginTop: 22,
     marginBottom: Spacing.xxl + 3,
@@ -1235,9 +1236,11 @@ const styles = StyleSheet.create({
 
   actionCard: {
     width: "46%",
+    alignSelf: "stretch",
   },
 
   actionShadow: {
+    flex: 1,
     borderTopLeftRadius: CARD_RADIUS,
     borderTopRightRadius: CARD_BIG_RADIUS,
     borderBottomLeftRadius: CARD_RADIUS,
@@ -1252,6 +1255,7 @@ const styles = StyleSheet.create({
   },
 
   actionGlass: {
+    flex: 1,
     minHeight: 190,
     paddingHorizontal: 16,
     paddingTop: 36,
