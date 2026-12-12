@@ -37,9 +37,8 @@ import { useDispatch, useSelector } from "react-redux";
 import type { RootState, AppDispatch } from "../../store/store";
 
 import {
-  setDailyNutrition,
-  setConsumedWater,
-  resetDailyNutrition,
+  setDailyNutritionForDate,
+  setConsumedWaterForDate,
 } from "../../store/slices/nutritionSlice";
 
 import { Colors } from "../../theme/colors";
@@ -229,8 +228,6 @@ export default function NutritionScreen({
   const route = useRoute<any>();
   const dispatch = useDispatch<AppDispatch>();
 
-  const reduxNutrition = useSelector((state: RootState) => state.nutrition);
-
   const lastHandledRequest = useRef<number | null>(null);
 
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -258,9 +255,12 @@ export default function NutritionScreen({
   const selectedDateKey = getDateKey(selectedDate);
   const isToday = selectedDateKey === todayKey;
 
+  const reduxNutrition = useSelector(
+    (state: RootState) => state.nutrition.byDate[selectedDateKey]
+  );
 
   const dailyNutrition: DailyNutritionTotals = useMemo(() => {
-    const sourceMeals = reduxNutrition.meals || emptyNutrition.meals;
+    const sourceMeals = reduxNutrition?.meals || emptyNutrition.meals;
 
     const normalizedMeals = Object.fromEntries(
       Object.entries(sourceMeals).map(([mealId, meal]) => [
@@ -273,23 +273,22 @@ export default function NutritionScreen({
     ) as DailyNutritionTotals["meals"];
 
     return {
-      calories: Number(reduxNutrition.calories) || 0,
-      protein: Number(reduxNutrition.protein) || 0,
-      carbs: Number(reduxNutrition.carbs) || 0,
-      fat: Number(reduxNutrition.fat) || 0,
+      calories: Number(reduxNutrition?.calories) || 0,
+      protein: Number(reduxNutrition?.protein) || 0,
+      carbs: Number(reduxNutrition?.carbs) || 0,
+      fat: Number(reduxNutrition?.fat) || 0,
       meals: normalizedMeals,
     };
   }, [
-    reduxNutrition.calories,
-    reduxNutrition.protein,
-    reduxNutrition.carbs,
-    reduxNutrition.fat,
-    reduxNutrition.meals,
+    reduxNutrition?.calories,
+    reduxNutrition?.protein,
+    reduxNutrition?.carbs,
+    reduxNutrition?.fat,
+    reduxNutrition?.meals,
   ]);
 
-  const consumedWater = Number(reduxNutrition.consumedWater) || 0;
+  const consumedWater = Number(reduxNutrition?.consumedWater) || 0;
 
-  // Load nutrition goals from Firestore.
   useEffect(() => {
     const user = auth.currentUser;
 
@@ -327,21 +326,16 @@ export default function NutritionScreen({
     return unsubscribe;
   }, []);
 
-  // Firebase subscription updates Redux whenever the selected date changes.
   useEffect(() => {
     const user = auth.currentUser;
 
     if (!user) {
-      dispatch(resetDailyNutrition());
       return;
     }
-
-    dispatch(resetDailyNutrition());
 
     const unsubscribeNutrition = subscribeToDailyNutrition(
       selectedDateKey,
       (totals: DailyNutritionTotals) => {
-        // Normalize nullable calories before dispatching to Redux.
         const normalizedMeals = Object.fromEntries(
           Object.entries(totals.meals).map(([mealId, meal]) => [
             mealId,
@@ -353,20 +347,15 @@ export default function NutritionScreen({
         ) as DailyNutritionTotals["meals"];
 
         dispatch(
-          setDailyNutrition({
-            calories: totals.calories,
-            fat: totals.fat,
-            saturatedFat: 0,
-            monounsaturatedFat: 0,
-            polyunsaturatedFat: 0,
-            protein: totals.protein,
-            carbs: totals.carbs,
-            fiber: 0,
-            sugar: 0,
-            cholesterol: 0,
-            sodium: 0,
-            potassium: 0,
-            meals: normalizedMeals,
+          setDailyNutritionForDate({
+            dateKey: selectedDateKey,
+            totals: {
+              calories: Number(totals.calories) || 0,
+              protein: Number(totals.protein) || 0,
+              carbs: Number(totals.carbs) || 0,
+              fat: Number(totals.fat) || 0,
+              meals: normalizedMeals,
+            },
           })
         );
       },
@@ -378,7 +367,12 @@ export default function NutritionScreen({
     const unsubscribeWater = subscribeToWaterIntake(
       selectedDateKey,
       (water) => {
-        dispatch(setConsumedWater(Number(water.amountMl) || 0));
+        dispatch(
+          setConsumedWaterForDate({
+            dateKey: selectedDateKey,
+            amount: Number(water.amountMl) || 0,
+          })
+        );
       },
       (error) => {
         console.log("Water intake loading error:", error);
@@ -391,7 +385,6 @@ export default function NutritionScreen({
     };
   }, [selectedDateKey, dispatch]);
 
-  // Automatically move the nutrition tips carousel.
   useEffect(() => {
     const timer = setTimeout(() => {
       const nextIndex = (tipIndex + 1) % nutritionTips.length;
@@ -492,7 +485,6 @@ export default function NutritionScreen({
     [onMealDetailsVisibilityChange]
   );
 
-  // Open the current meal when requested from HomeScreen.
   useEffect(() => {
     const requestId = route.params?.requestId;
 
@@ -693,9 +685,7 @@ export default function NutritionScreen({
                   );
 
                   const isSelected = getDateKey(date) === selectedDateKey;
-
                   const isFuture = getDateKey(date) > todayKey;
-
                   const isCurrentDay = getDateKey(date) === todayKey;
 
                   return (

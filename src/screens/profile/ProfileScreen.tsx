@@ -75,17 +75,14 @@ export default function ProfileScreen() {
     height: "--",
   });
 
-  // Display name
   const [displayName, setDisplayName] = useState(
     user?.displayName?.trim() || "Your Name"
   );
 
-  // Edit name modal
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [newName, setNewName] = useState(user?.displayName || "");
   const [savingName, setSavingName] = useState(false);
 
-  // Listen to Firestore profile changes
   useEffect(() => {
     if (!user) return;
 
