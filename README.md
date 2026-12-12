@@ -324,34 +324,32 @@ docs/
 ```
 
 ### Welcome Screen
-![Welcome Screen](docs/screenshots/welcome.png)
+![Welcome Screen](src/docs/welcome.png)
 
 ### Authentication
 | Login | Register |
 |---|---|
-| ![Login](docs/screenshots/login.png) | ![Register](docs/screenshots/register.png) |
-
+| ![Login](src/docs/login.png) | ![Register](src/docs/register.png)
 ### Personal Nutrition Setup
-![Personal Setup](docs/screenshots/personal-setup.png)
+![Personal Setup](src/docs/personal-setup.png)
 
 ### Home Dashboard
-![Home Dashboard](docs/screenshots/home-dashboard.png)
+![Home Dashboard](src/docs/home-dashboard.png)
 
 ### Food Scanner
-![Food Scanner](docs/screenshots/food-scanner.png)
+![Food Scanner](src/docs/food-scanner.png)
 
 ### Nutrition & Food Diary
-![Nutrition Diary](docs/screenshots/nutrition-diary.png)
+![Nutrition Diary](src/docs/nutrition-diary.png)
 
 ### AI Meal Recommendations
-![AI Meal Ideas](docs/screenshots/ai-meal-ideas.png)
+![AI Meal Ideas](src/docs/ai-meal-ideas.png)
 
 ### 3D Body Progress
-![Body Progress](docs/screenshots/body-progress.png)
+![Body Progress](src/docs/body-progress.png)
 
 ### User Profile
-![Profile](docs/screenshots/profile.png)
-
+![Profile](src/docs/profile.png)
 ---
 
 ## 📦 Android Build
