@@ -121,7 +121,7 @@ const quickActions: QuickAction[] = [
   },
   {
     title: "3D Body Avatar",
-    subtitle: "Explore your body",
+    subtitle: "Find your body progress History",
     color: "#6A62D6",
     secondColor: "#3D3A9E",
     glow: "#5B54C8",
@@ -340,8 +340,6 @@ export default function HomeScreen() {
     return unsubscribe;
   }, [user?.uid]);
 
-  // Subscribe to today's nutrition and water data.
-  // Firebase remains the source of truth; Redux stores the latest result.
   useEffect(() => {
     if (!user?.uid) {
       dispatch(resetDailyNutrition());
@@ -754,6 +752,11 @@ export default function HomeScreen() {
                 } else if (item.title === "Food Diary") {
                   navigation.navigate("Nutrition", {
                     openCurrentMeal: true,
+                    requestId: Date.now(),
+                  });
+                } else if (item.title === "3D Body Avatar") {
+                  navigation.navigate("Body", {
+                    openHistory: true,
                     requestId: Date.now(),
                   });
                 }

@@ -123,7 +123,7 @@ const meals: Meal[] = [
 ];
 
 const PRIMARY = "#4A55D6";
-const CONSUMED_COLOR = "#E85E9B";
+const CONSUMED_COLOR = "#FF5C8D";
 const GOAL_COLOR = "#4A55D6";
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
@@ -229,7 +229,6 @@ export default function NutritionScreen({
   const route = useRoute<any>();
   const dispatch = useDispatch<AppDispatch>();
 
-  // Redux nutrition and water data
   const reduxNutrition = useSelector((state: RootState) => state.nutrition);
 
   const lastHandledRequest = useRef<number | null>(null);
@@ -259,8 +258,7 @@ export default function NutritionScreen({
   const selectedDateKey = getDateKey(selectedDate);
   const isToday = selectedDateKey === todayKey;
 
-  // Convert Redux data into the structure used by this screen.
-  // Null calories values are converted to 0.
+
   const dailyNutrition: DailyNutritionTotals = useMemo(() => {
     const sourceMeals = reduxNutrition.meals || emptyNutrition.meals;
 
