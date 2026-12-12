@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -40,10 +39,35 @@ import {
 import {
   doc,
   deleteDoc,
+  collection,
+  getDocs,
+  writeBatch,
 } from "firebase/firestore";
-
 import { auth, db } from "../../services/firebase/firebaseConfig";
 import { Colors } from "../../theme/colors";
+
+type UserSubcollection = "meals" | "foods" | "waterIntake" | "bodyMeasurements";
+
+const deleteUserSubcollection = async (
+  uid: string,
+  subcollection: UserSubcollection
+) => {
+  const snapshot = await getDocs(collection(db, "users", uid, subcollection));
+
+  const documents = snapshot.docs;
+
+  for (let index = 0; index < documents.length; index += 500) {
+    const batch = writeBatch(db);
+
+    const chunk = documents.slice(index, index + 500);
+
+    chunk.forEach((document) => {
+      batch.delete(document.ref);
+    });
+
+    await batch.commit();
+  }
+};
 
 type PasswordInputProps = {
   label: string;
@@ -111,11 +135,7 @@ const ActionButton = ({
     ]}
   >
     <LinearGradient
-      colors={
-        color === "red"
-          ? ["#F0788D", "#D94B69"]
-          : ["#5965E8", "#414CC7"]
-      }
+      colors={color === "red" ? ["#F0788D", "#D94B69"] : ["#5965E8", "#414CC7"]}
       style={styles.actionGradient}
     >
       {loading ? (
@@ -177,10 +197,7 @@ const ManageAccountScreen = () => {
       throw new Error("Please sign in again.");
     }
 
-    const credential = EmailAuthProvider.credential(
-      user.email,
-      password
-    );
+    const credential = EmailAuthProvider.credential(user.email, password);
 
     await reauthenticateWithCredential(user, credential);
 
@@ -276,10 +293,7 @@ const ManageAccountScreen = () => {
     }
 
     if (currentPassword === newPassword) {
-      Alert.alert(
-        "Same Password",
-        "Please choose a different password."
-      );
+      Alert.alert("Same Password", "Please choose a different password.");
       return;
     }
 
@@ -309,10 +323,7 @@ const ManageAccountScreen = () => {
           "Your current password is incorrect."
         );
       } else if (error.code === "auth/weak-password") {
-        Alert.alert(
-          "Weak Password",
-          "Please choose a stronger password."
-        );
+        Alert.alert("Weak Password", "Please choose a stronger password.");
       } else {
         Alert.alert("Error", error.message || "Unable to change password.");
       }
@@ -336,7 +347,17 @@ const ManageAccountScreen = () => {
 
       if (!verifiedUser) return;
 
-      await deleteDoc(doc(db, "users", verifiedUser.uid));
+      const uid = verifiedUser.uid;
+
+      await deleteUserSubcollection(uid, "meals");
+
+      await deleteUserSubcollection(uid, "foods");
+
+      await deleteUserSubcollection(uid, "waterIntake");
+
+      await deleteUserSubcollection(uid, "bodyMeasurements");
+
+      await deleteDoc(doc(db, "users", uid));
 
       await deleteUser(verifiedUser);
 
@@ -344,13 +365,7 @@ const ManageAccountScreen = () => {
 
       Alert.alert(
         "Account Deleted",
-        "Your account has been permanently deleted.",
-        [
-          {
-            text: "OK",
-            onPress: () => {},
-          },
-        ]
+        "Your account and all associated data have been permanently deleted."
       );
     } catch (error: any) {
       console.log("Account deletion error:", error);
@@ -403,10 +418,7 @@ const ManageAccountScreen = () => {
   };
 
   return (
-    <SafeAreaView
-      style={styles.safeArea}
-      edges={["top", "left", "right"]}
-    >
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <StatusBar barStyle="dark-content" />
 
       <View style={styles.topBar}>
@@ -506,10 +518,7 @@ const ManageAccountScreen = () => {
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <View
-                style={[
-                  styles.sectionIcon,
-                  { backgroundColor: "#FFF0F5" },
-                ]}
+                style={[styles.sectionIcon, { backgroundColor: "#FFF0F5" }]}
               >
                 <Lock size={21} color="#E879A0" />
               </View>
@@ -575,8 +584,9 @@ const ManageAccountScreen = () => {
             </View>
 
             <Text style={styles.deleteWarning}>
-              This action cannot be undone. Your account profile document
-              and Firebase Authentication account will be deleted.
+              This action cannot be undone. Your profile, saved meals, foods,
+              water intake, body measurements and sign-in account will be
+              permanently deleted.
             </Text>
 
             <PasswordInput
@@ -603,242 +613,244 @@ const ManageAccountScreen = () => {
 
 export default ManageAccountScreen;
 
+
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
-  },
-
-  topBar: {
-    height: 58,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-  },
-
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 3,
-  },
-
-  headerTitle: {
-    fontFamily: "Outfit_600SemiBold",
-    fontSize: 19,
-    color: "#20213F",
-  },
-
-  headerSpace: {
-    width: 42,
-  },
-
-  scrollContent: {
-    paddingHorizontal: 22,
-    paddingTop: 18,
-    paddingBottom: 40,
-  },
-
-  introSection: {
-    alignItems: "center",
-    marginBottom: 24,
-  },
-
-  introIcon: {
-    width: 54,
-    height: 54,
-    borderRadius: 18,
-    backgroundColor: "#EEF0FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-
-  heading: {
-    fontFamily: "Outfit_700Bold",
-    fontSize: 25,
-    color: "#20213F",
-  },
-
-  subHeading: {
-    fontFamily: "Outfit_400Regular",
-    fontSize: 13,
-    color: "#71809B",
-    textAlign: "center",
-    lineHeight: 20,
-    marginTop: 6,
-  },
-
-  currentEmailCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 20,
-    gap: 13,
-    elevation: 2,
-  },
-
-  smallIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    backgroundColor: "#EEF0FF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  currentEmailLabel: {
-    fontFamily: "Outfit_400Regular",
-    fontSize: 12,
-    color: "#858BA1",
-  },
-
-  currentEmailText: {
-    fontFamily: "Outfit_600SemiBold",
-    fontSize: 14,
-    color: "#292A49",
-    marginTop: 3,
-  },
-
-  sectionCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 19,
-    padding: 17,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#ECEEFA",
-    elevation: 2,
-  },
-
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 19,
-    gap: 12,
-  },
-
-  sectionIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 14,
-    backgroundColor: "#EEF0FF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  sectionTitle: {
-    fontFamily: "Outfit_600SemiBold",
-    fontSize: 17,
-    color: "#25264A",
-  },
-
-  sectionSubtitle: {
-    fontFamily: "Outfit_400Regular",
-    fontSize: 12,
-    color: "#858BA1",
-    marginTop: 3,
-    lineHeight: 17,
-  },
-
-  inputGroup: {
-    marginBottom: 15,
-  },
-
-  inputLabel: {
-    fontFamily: "Outfit_500Medium",
-    fontSize: 13,
-    color: "#424462",
-    marginBottom: 7,
-  },
-
-  inputContainer: {
-    height: 52,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: "#E0E3F2",
-    backgroundColor: "#FAFAFE",
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-  },
-
-  input: {
-    flex: 1,
-    fontFamily: "Outfit_400Regular",
-    fontSize: 14,
-    color: "#25264A",
-    paddingVertical: 0,
-  },
-
-  eyeButton: {
-    padding: 5,
-  },
-
-  helperText: {
-    fontFamily: "Outfit_400Regular",
-    fontSize: 11,
-    color: "#9296AA",
-    marginTop: -7,
-    marginBottom: 15,
-  },
-
-  actionButton: {
-    borderRadius: 13,
-    overflow: "hidden",
-    marginTop: 4,
-  },
-
-  actionGradient: {
-    height: 50,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  actionButtonText: {
-    fontFamily: "Outfit_600SemiBold",
-    fontSize: 15,
-    color: "#FFFFFF",
-  },
-
-  deleteCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 19,
-    padding: 17,
-    borderWidth: 1,
-    borderColor: "#F5DCE2",
-    marginBottom: 15,
-    elevation: 2,
-  },
-
-  deleteIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 14,
-    backgroundColor: "#FFF0F2",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  deleteTitle: {
-    fontFamily: "Outfit_600SemiBold",
-    fontSize: 17,
-    color: "#D94B69",
-  },
-
-  deleteWarning: {
-    fontFamily: "Outfit_400Regular",
-    fontSize: 12,
-    color: "#A16C78",
-    lineHeight: 19,
-    backgroundColor: "#FFF5F6",
-    padding: 12,
-    borderRadius: 11,
-    marginBottom: 17,
-  },
-});
+    safeArea: {
+      flex: 1,
+      backgroundColor: Colors.light.background,
+    },
+  
+    topBar: {
+      height: 58,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+    },
+  
+    backButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      backgroundColor: "#FFFFFF",
+      alignItems: "center",
+      justifyContent: "center",
+      elevation: 3,
+    },
+  
+    headerTitle: {
+      fontFamily: "Outfit_700Bold",
+      fontSize: 21,
+      color: "#20213F",
+    },
+  
+    headerSpace: {
+      width: 42,
+    },
+  
+    scrollContent: {
+      paddingHorizontal: 22,
+      paddingTop: 18,
+      paddingBottom: 40,
+    },
+  
+    introSection: {
+      alignItems: "center",
+      marginBottom: 24,
+    },
+  
+    introIcon: {
+      width: 54,
+      height: 54,
+      borderRadius: 18,
+      backgroundColor: "#EEF0FF",
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 12,
+    },
+  
+    heading: {
+      fontFamily: "Outfit_700Bold",
+      fontSize: 28,
+      color: "#20213F",
+    },
+  
+    subHeading: {
+      fontFamily: "Outfit_500Medium",
+      fontSize: 15,
+      color: "#71809B",
+      textAlign: "center",
+      lineHeight: 23,
+      marginTop: 7,
+    },
+  
+    currentEmailCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: "#FFFFFF",
+      borderRadius: 16,
+      padding: 16,
+      marginBottom: 20,
+      gap: 13,
+      elevation: 2,
+    },
+  
+    smallIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 13,
+      backgroundColor: "#EEF0FF",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  
+    currentEmailLabel: {
+      fontFamily: "Outfit_600SemiBold",
+      fontSize: 14,
+      color: "#858BA1",
+    },
+  
+    currentEmailText: {
+      fontFamily: "Outfit_700Bold",
+      fontSize: 16,
+      color: "#292A49",
+      marginTop: 4,
+    },
+  
+    sectionCard: {
+      backgroundColor: "#FFFFFF",
+      borderRadius: 19,
+      padding: 17,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: "#ECEEFA",
+      elevation: 2,
+    },
+  
+    sectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 19,
+      gap: 12,
+    },
+  
+    sectionIcon: {
+      width: 43,
+      height: 43,
+      borderRadius: 14,
+      backgroundColor: "#EEF0FF",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  
+    sectionTitle: {
+      fontFamily: "Outfit_700Bold",
+      fontSize: 19,
+      color: "#25264A",
+    },
+  
+    sectionSubtitle: {
+      fontFamily: "Outfit_500Medium",
+      fontSize: 14,
+      color: "#858BA1",
+      marginTop: 4,
+      lineHeight: 20,
+    },
+  
+    inputGroup: {
+      marginBottom: 17,
+    },
+  
+    inputLabel: {
+      fontFamily: "Outfit_600SemiBold",
+      fontSize: 15,
+      color: "#424462",
+      marginBottom: 8,
+    },
+  
+    inputContainer: {
+      height: 55,
+      borderRadius: 13,
+      borderWidth: 1,
+      borderColor: "#E0E3F2",
+      backgroundColor: "#FAFAFE",
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 14,
+    },
+  
+    input: {
+      flex: 1,
+      fontFamily: "Outfit_500Medium",
+      fontSize: 16,
+      color: "#25264A",
+      paddingVertical: 0,
+    },
+  
+    eyeButton: {
+      padding: 5,
+    },
+  
+    helperText: {
+      fontFamily: "Outfit_500Medium",
+      fontSize: 13,
+      color: "#9296AA",
+      marginTop: -7,
+      marginBottom: 17,
+    },
+  
+    actionButton: {
+      borderRadius: 13,
+      overflow: "hidden",
+      marginTop: 4,
+    },
+  
+    actionGradient: {
+      height: 53,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  
+    actionButtonText: {
+      fontFamily: "Outfit_700Bold",
+      fontSize: 17,
+      color: "#FFFFFF",
+    },
+  
+    deleteCard: {
+      backgroundColor: "#FFFFFF",
+      borderRadius: 19,
+      padding: 17,
+      borderWidth: 1,
+      borderColor: "#F5DCE2",
+      marginBottom: 15,
+      elevation: 2,
+    },
+  
+    deleteIcon: {
+      width: 43,
+      height: 43,
+      borderRadius: 14,
+      backgroundColor: "#FFF0F2",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  
+    deleteTitle: {
+      fontFamily: "Outfit_700Bold",
+      fontSize: 19,
+      color: "#D94B69",
+    },
+  
+    deleteWarning: {
+      fontFamily: "Outfit_500Medium",
+      fontSize: 14,
+      color: "#A16C78",
+      lineHeight: 22,
+      backgroundColor: "#FFF5F6",
+      padding: 13,
+      borderRadius: 11,
+      marginBottom: 17,
+    },
+  });
+  
