@@ -402,7 +402,9 @@ The APK can be added to the repository under:
 builds/FitLife.apk
 ```
 
-**APK Download:** Add the final APK link here after uploading the build.
+## 📦 Android APK Download
+
+[Download / View FitLife Android Build](https://expo.dev/accounts/yasirulakshan_009/projects/FitLife/builds/c7a8f69f-c829-43ad-8c42-3247fde8d605)
 
 ---
 
