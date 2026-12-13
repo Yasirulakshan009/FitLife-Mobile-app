@@ -53,7 +53,6 @@ const activityOptions = [
   },
 ];
 
-// Fitness goal options
 const goalOptions = [
   {
     label: "Lose Weight",
@@ -89,7 +88,6 @@ export default function PersonalSetupScreen() {
 
   const [isSaving, setIsSaving] = useState(false);
 
-  // Validate details, calculate nutrition goals and save to Firebase
   const handleContinue = async () => {
     if (
       !age.trim() ||
@@ -198,7 +196,13 @@ export default function PersonalSetupScreen() {
 
       Alert.alert(
         "Setup Completed!",
-        `Your daily nutrition goals are ready.\n\nCalories: ${nutritionGoals.dailyCalories} kcal\nProtein: ${nutritionGoals.protein} g\nCarbs: ${nutritionGoals.carbs} g\nFat: ${nutritionGoals.fat} g\nWater: ${(nutritionGoals.dailyWater / 1000).toFixed(1)} L`
+        `Your daily nutrition goals are ready.\n\nCalories: ${
+          nutritionGoals.dailyCalories
+        } kcal\nProtein: ${nutritionGoals.protein} g\nCarbs: ${
+          nutritionGoals.carbs
+        } g\nFat: ${nutritionGoals.fat} g\nWater: ${(
+          nutritionGoals.dailyWater / 1000
+        ).toFixed(1)} L`
       );
     } catch (error) {
       console.error("Personal setup error:", error);
