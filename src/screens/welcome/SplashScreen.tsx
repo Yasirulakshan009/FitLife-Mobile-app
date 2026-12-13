@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef } from "react";
 import {
   View,
@@ -42,15 +41,9 @@ export default function SplashScreen() {
         <Text style={styles.life}>Life</Text>
       </Animated.View>
 
-      <ActivityIndicator
-        size="small"
-        color="#4A55D6"
-        style={styles.loader}
-      />
+      <ActivityIndicator size="small" color="#4A55D6" style={styles.loader} />
 
-      <Text style={styles.loadingText}>
-        Preparing your journey...
-      </Text>
+      <Text style={styles.loadingText}>Preparing your journey...</Text>
     </View>
   );
 }

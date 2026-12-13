@@ -403,7 +403,7 @@ builds/FitLife.apk
 
 ## 📦 Android APK Download
 
-[Download / View FitLife Android Build](https://expo.dev/accounts/yasirulakshan_009/projects/FitLife/builds/c7a8f69f-c829-43ad-8c42-3247fde8d605)
+[Download / View FitLife Android Build](https://expo.dev/accounts/yasirulakshan_009/projects/FitLife/builds/86cf2efa-23bf-4806-8710-7d2847be46b9)
 
 ---
 
